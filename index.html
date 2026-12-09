@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Eugene–Springfield Historic Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root {
+    --bg: #f6f3ec;
+    --panel: #fffdf9;
+    --ink: #241f1c;
+    --muted: #625850;
+    --accent: #8b3a2b;
+    --border: #dfd6c7;
+    --quote-bg: #f3ece0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+    color: var(--ink);
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  header {
+    background: #232824;
+    color: #f6f3ec;
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 3px solid var(--accent);
+    z-index: 1000;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-family: Georgia, serif;
+    letter-spacing: 0.3px;
+  }
+  header .subtitle {
+    font-size: 0.8rem;
+    color: #c8c1b4;
+    font-family: sans-serif;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-family: sans-serif;
+  }
+  select, input[type="text"], button {
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid #49504a;
+    background: #303631;
+    color: #f6f3ec;
+    font-size: 0.85rem;
+  }
+  input[type="text"]::placeholder { color: #a7b0a8; }
+  button {
+    cursor: pointer;
+    background: var(--accent);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  button:hover { filter: brightness(1.1); }
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    position: relative;
+  }
+  #map {
+    flex: 1;
+    height: 100%;
+    z-index: 1;
+    background: #e6dfd1;
+  }
+  #sidebar {
+    width: 440px;
+    max-width: 100vw;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 20px;
+    box-shadow: -4px 0 16px rgba(0,0,0,0.08);
+    z-index: 500;
+  }
+  .badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-family: sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #fff;
+    margin-bottom: 8px;
+  }
+  .card-title {
+    margin: 0 0 6px 0;
+    font-size: 1.45rem;
+    font-family: Georgia, serif;
+    color: #1c1917;
+  }
+  .coords {
+    font-family: monospace;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+  .hero-img {
+    width: 100%;
+    max-height: 240px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    margin-bottom: 14px;
+    background: #eae4d7;
+  }
+  .section-label {
+    font-family: sans-serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--accent);
+    margin: 14px 0 4px 0;
+  }
+  .body-text {
+    font-size: 0.93rem;
+    line-height: 1.55;
+    margin: 0 0 10px 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .fact-card {
+    background: #faf6ee;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-top: 12px;
+  }
+  .fact-year {
+    font-family: sans-serif;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .fact-heading {
+    font-family: Georgia, serif;
+    font-size: 1.02rem;
+    font-weight: 700;
+    margin: 2px 0 6px 0;
+  }
+  blockquote {
+    margin: 8px 0;
+    padding: 8px 12px;
+    background: var(--quote-bg);
+    border-left: 3px solid #9c8873;
+    font-style: italic;
+    font-size: 0.88rem;
+    line-height: 1.48;
+    color: #38302a;
+  }
+  .source-links {
+    font-family: sans-serif;
+    font-size: 0.78rem;
+    color: var(--muted);
+    word-break: break-word;
+    margin-top: 6px;
+  }
+  .source-links a {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .landmark-list {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0 0 0;
+  }
+  .landmark-list li {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    background: #fff;
+    transition: background 0.15s;
+  }
+  .landmark-list li:hover { background: #f5efe4; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    font-family: sans-serif;
+    font-size: 0.75rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  @media (max-width: 780px) {
+    .workspace { flex-direction: column; }
+    #map { height: 52%; }
+    #sidebar { width: 100%; height: 48%; border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Eugene–Springfield Historic Map</h1>
+    <div class="subtitle">Archival Cartography Prototype · Interactive Map</div>
+  </div>
+  <div class="controls">
+    <input type="text" id="searchBox" placeholder="Search landmarks, people, years..." />
+    <select id="categoryFilter">
+      <option value="ALL">All Categories</option>
+    </select>
+    <select id="basemapSelect" title="Switch Map Tiles">
+      <option value="esri_topo">Esri World Topo (Default)</option>
+      <option value="esri_street">Esri World Street</option>
+      <option value="esri_imagery">Esri Satellite</option>
+      <option value="usgs_topo">USGS US Topo</option>
+    </select>
+    <button id="resetBtn" type="button">All Pins</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <div id="map"></div>
+  <aside id="sidebar"></aside>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const MARKERS_DATA = [{"Marker Name": "Kelly Butte", "Category": "Butte / Peak", "Latitude": 44.0534, "Longitude": -123.031, "Namesake / Origin": "John Kelly, an Irishman who came to Oregon in 1843 as a Hudson's Bay trapper and settled at Kelly Butte in the Springfield area in 1866 (later taking a Donation Land Claim near Roseburg).", "Summary / Highlights": "Prominent west Springfield landmark overlooking the Willamette River and downtown Springfield; evolved from John Kelly's 1866 pioneer settlement and 1909 hillside platting (D.A. Paine & Simon Klovdahl) into a famous 1920s–1930s motorcycle hill-climb venue (scaled by Springfield Police Chief Bill Davis Sr. and 1934 champion Ray Tauser), a 1950s raised municipal water tower site, and a neighborhood park and water reservoir reserve.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1jgnbzLgC2S3vFR1x5_mKTEZZn3gUHzit", "Original Image Source URL": "https://cf.preview.redd.it/springfield-or-view-from-kelly-butte-v0-kf4l2epvv6hd1.jpg?width=572&format=pjpg&auto=webp&s=6720c8ebe46e9ba4651d9b8ff9a738b0fc46f9bc", "Thumbnail": ""}, {"Marker Name": "Willamette Heights", "Category": "Butte / Peak", "Latitude": 44.039, "Longitude": -123.021, "Namesake / Origin": "Hillside neighborhood south of downtown Springfield overlooking the Willamette River and railroad corridor; site of Springfield's 1909 illuminated hillside sign and pointing hand (\"manicule\").", "Summary / Highlights": "Site of a giant electric-lit \"SPRINGFIELD\" sign (100–120 ft. long, 12–30 ft. high) built in fall 1909 by contractor Hayward & Co. on the northwestern slope of Willamette Heights (44°02'20.3\"N 123°01'17.1\"W) facing Glenwood, featuring a giant finger pointing due north toward downtown Springfield. Funded by community social dances and a \"tag day,\" rebuilt after January 1910 wind damage, and removed prior to June 24, 1923 (14 years before the Hollywood sign).", "Drive Image URL": "https://lh3.googleusercontent.com/d/1_Yy9SRYisjtpYF01K-Uecphc29byxnoQ", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Industries_of_War_-_Spruce_Productions_in_Oregon_-_THE_BOOTH-KELLY_LUMBER_CO.,_ELECTRIC_MILL_SPRINGFIELD,_ORE._Town_of_Springfield_in_background_-_NARA_-_31489943.jpg", "Thumbnail": ""}, {"Marker Name": "Skinner Butte", "Category": "Butte / Peak", "Latitude": 44.0584, "Longitude": -123.095, "Namesake / Origin": "Named for Eugene Franklin Skinner (1809–1864), Eugene's founder, who built his pioneer cabin on the south/west slope of the butte in 1846. Called Ya-po-ah (\"high place\") by the native Kalapuya.", "Summary / Highlights": "Prominent basalt hill rising above downtown Eugene and the Willamette River; site of Eugene Skinner's 1846 pioneer cabin and early ferry landing, surveyed at 208.7 feet above baseline in 1909, and officially named \"Skinner's Park\" by the Eugene Park Board in June 1914 after scenic drives were completed up its slopes.", "Drive Image URL": "https://lh3.googleusercontent.com/d/186UMRPyKSC6bV0ESZkRd1IMWd5Y-vzIQ", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Skinner_butte_eugene_oregon.jpg", "Thumbnail": ""}, {"Marker Name": "Spencer Butte", "Category": "Butte / Peak", "Latitude": 43.9831, "Longitude": -123.096, "Namesake / Origin": "Called Champ-a-te or Cham-o-tee (\"rattlesnake\") by the Kalapuya; named in July 1845 by Dr. Elijah White (either honoring Spencer Fullerton Baird, uncle of Eugene Skinner, or a Hudson's Bay Company trapper named Spencer).", "Summary / Highlights": "Highest peak on Eugene's southern skyline (2,041 feet); owned in the late 19th century by steamboat pioneer Dr. Charles Church and his heirs (Dr. Paul and Lizzie Giese), who sold 240 acres to the City of Eugene in early 1937 following a grassroots public bond and donation drive, with park improvements ratified by voters in May 1938.", "Drive Image URL": "", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Eugene_and_Spencer_Butte.jpg", "Thumbnail": ""}, {"Marker Name": "Hendricks Park", "Category": "Neighborhood / Park", "Latitude": 44.035, "Longitude": -123.058, "Namesake / Origin": "Named for former Eugene mayor and First National Bank president Thomas G. Hendricks and his wife Martha A. Hendricks, who deeded 47 acres of Fairmount Hills oak woodland to the City of Eugene in November 1906.", "Summary / Highlights": "Eugene's oldest city park (78 acres total, combining the Hendricks family's 47-acre gift with 31 adjacent acres purchased by the city in 1906); opened with carriage drives by 1911 and enhanced with a Works Progress Administration (WPA) picnic shelter in 1938.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1BClkbG5t5xbErL5hjNn-TXRIj7p8k0G8", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Hendricks_Park.jpg", "Thumbnail": ""}, {"Marker Name": "Dorris Ranch", "Category": "Neighborhood / Park", "Latitude": 44.029, "Longitude": -123.018, "Namesake / Origin": "Named for George A. Dorris and his wife Lulu, who purchased 277.87 acres at the confluence of the Coast and Middle Forks of the Willamette River in Springfield on October 27, 1892, establishing the first commercial filbert (hazelnut) orchard in the United States.", "Summary / Highlights": "National Register of Historic Places agricultural landmark in south Springfield originally settled in 1851 by the William Masterson family; George Dorris planted his initial European filbert nursery stock around 1892–1903, supplying over half of all commercial filbert trees grown across the United States.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1aLiWSYw8QpsqEyvDPoP7Ba8XjIF9uLm3", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Dorris_Ranch_(Homestead_House)_(Eugene,_Oregon).jpg", "Thumbnail": ""}, {"Marker Name": "Goodpasture Covered Bridge", "Category": "Bridge / Crossing", "Latitude": 44.1481, "Longitude": -122.588, "Namesake / Origin": "Named for pioneer farmer Benjamin Franklin Goodpasture; built across the McKenzie River near Vida in 1938 for $13,154.", "Summary / Highlights": "Iconic 165-foot covered Howe truss bridge spanning the McKenzie River along the historic McKenzie Highway corridor—the second-longest covered bridge in Oregon and one of the most photographed, featuring louvered Gothic-style arch windows and built to carry both local families and heavy logging trucks.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1-x4H7-hDW1YuJje8WIbcP_2w4FlPSwq0", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Goodpasture_Covered_Bridge_-_Vida_Oregon.jpg", "Thumbnail": ""}, {"Marker Name": "Pengra Covered Bridge", "Category": "Bridge / Crossing", "Latitude": 43.9661, "Longitude": -122.845, "Namesake / Origin": "Named for Oregon Surveyor General Byron J. Pengra (pioneer of 1853 and surveyor of the Oregon Central Military Road), who gave his name to the nearby railroad station and road; current 120-foot Howe truss built in 1938 to replace a 1904 span.", "Summary / Highlights": "Historic covered bridge spanning Fall Creek near Jasper/Lowell, constructed with two of the longest single-piece bridge timbers ever cut in Oregon—126-foot rough-hewn lower chords milled by Springfield's Booth-Kelly Lumber Company.", "Drive Image URL": "", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Pengra_Covered_Bridge_-_Jasper_Oregon.jpg", "Thumbnail": ""}, {"Marker Name": "Hayden Railroad Bridge", "Category": "Bridge / Crossing", "Latitude": 44.0719, "Longitude": -122.964, "Namesake / Origin": "Built in 1882 by Clarke, Reeves & Co. (Phoenix Bridge Works of Phoenixville, Pennsylvania) originally for the transcontinental railroad in Utah, then moved to Springfield in 1901 by Southern Pacific Railroad to cross the McKenzie River.", "Summary / Highlights": "Oldest intact bridge in Oregon and a rare surviving wrought-iron Whipple through-truss built with hollow \"Phoenix columns\" (fewer than 75 remain worldwide); carried Southern Pacific and Booth-Kelly/Weyerhaeuser logging trains across the McKenzie River from 1901 until 1987.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1NGQyV3DyuP3PvvtyokNkQaAyBkxq07yk", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Hayden_Bridge.jpg", "Thumbnail": ""}, {"Marker Name": "Booth-Kelly Lumber Mill Complex", "Category": "Mill / Industry", "Latitude": 44.0436, "Longitude": -123.016, "Namesake / Origin": "Founded by the Booth-Kelly Lumber Company at the south end of 7th Street in Springfield, operating a massive sawmill, log pond, and millrace beginning around 1901–1904.", "Summary / Highlights": "Industrial engine that earned Springfield the nickname \"Mill City\" in the early 1900s, employing a majority of local residents, surviving a dramatic July 28, 1911 fire that engulfed the sawmill and yard, and supplying giant Douglas fir timbers across the Pacific Northwest.", "Drive Image URL": "", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Industries_of_War_-_Spruce_Productions_in_Oregon_-_THE_BOOTH-KELLY_LUMBER_CO.,_ELECTRIC_MILL_SPRINGFIELD,_ORE._Town_of_Springfield_in_background_-_NARA_-_31489943.jpg", "Thumbnail": ""}, {"Marker Name": "Oregon Power Company Substation (Springfield Museum)", "Category": "Historic Building", "Latitude": 44.0462, "Longitude": -123.018, "Namesake / Origin": "Built in 1911 at 590 Main Street in downtown Springfield as an electrical transformer substation for the Oregon Power Company (later Mountain States Power Co.) before becoming the Springfield History Museum.", "Summary / Highlights": "Early 20th-century industrial brick-and-concrete utility landmark built during Springfield's rapid electrification boom, constructed from a prototype substation design shared with Albany and preserved today as the Springfield History Museum.", "Drive Image URL": "", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Oregon_Power_Company_Substation_-_Springfield_Oregon.jpg", "Thumbnail": ""}, {"Marker Name": "Smeede Hotel", "Category": "Historic Building", "Latitude": 44.0517, "Longitude": -123.091, "Namesake / Origin": "Built in 1884–1885 at 767 Willamette Street by contractor George H. Park for businessman Charles Baker (originally the Baker Hotel) and purchased before completion for $12,000 by Stephen Smeede.", "Summary / Highlights": "Oldest surviving brick hotel building in Lane County—a three-story Italianate landmark in downtown Eugene that hosted presidential candidate William Jennings Bryan during his 1896 campaign and remains one of the few intact links to 1880s Willamette Street.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1VDVe3xyMMQXyvehf3j-lkr3clr5Q8ADp", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Smeede_Hotel_Building_(Eugene,_Oregon).jpg", "Thumbnail": ""}, {"Marker Name": "Unity Covered Bridge", "Category": "Bridge / Crossing", "Latitude": 43.9451, "Longitude": -122.776, "Namesake / Origin": "Named for the historic community of Unity on Big Fall Creek north of Lowell; built in 1936 for $4,400 to replace an 1890 covered bridge constructed by master builder Nels Roney.", "Summary / Highlights": "90-foot covered Howe truss spanning Big Fall Creek near Lowell, distinctive for a full-length window running along its entire east wall so approaching drivers can see oncoming traffic at the crossroads.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1XL8WmlYfYL8NSG21hg59-_jReeqvs4pA", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Unity_Bridge_(Lowell,_Oregon).jpg", "Thumbnail": ""}, {"Marker Name": "Parvin Covered Bridge", "Category": "Bridge / Crossing", "Latitude": 43.8994, "Longitude": -122.823, "Namesake / Origin": "Named for early pioneer settlers James and Salina Parvin (postmaster and storekeeper who settled near Lost Creek in the 1880s); built in 1921 by George W. Breeding for $3,617.", "Summary / Highlights": "75-foot covered Howe truss crossing Lost Creek near Dexter, built in 1921 after its 1880s predecessor failed a 1917 inspection for severe powder-post beetle (\"worm\") damage; bypassed in the 1970s and restored to vehicle traffic in 1986.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1WuBj5iEquK2OoK_sN9qymMHqZC4UDZkf", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Parvin_Bridge_(Dexter,_Oregon).jpg", "Thumbnail": ""}, {"Marker Name": "Lowell Covered Bridge", "Category": "Bridge / Crossing", "Latitude": 43.9096, "Longitude": -122.779, "Namesake / Origin": "Built in 1945 (and housed in 1947) for $25,473 across the Middle Fork Willamette River near Lowell after a logging truck damaged Nels Roney's 1907 bridge.", "Summary / Highlights": "Oregon's widest historic covered bridge (165 feet long with a 24-foot interior roadway); famously jacked up six feet in 1953 ahead of Dexter Dam's flooding so it now clears Dexter Reservoir by roughly two feet at full pool.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1bIp4bakUQRxeJqrT1t7o---pFb-pwlHn", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Lowell_Covered_Bridge_-_Lowell_Oregon.jpg", "Thumbnail": ""}, {"Marker Name": "Tomseth House", "Category": "Historic Building", "Latitude": 44.0315, "Longitude": -123.019, "Namesake / Origin": "Turn-of-the-century Victorian/Craftsman-style residence (built c. 1907–1910) originally located in Springfield's Willamette Heights neighborhood and later moved to the Dorris Ranch grounds in the 1980s.", "Summary / Highlights": "Historic two-story residence relocated from Willamette Heights to Dorris Ranch in the 1980s to save it from commercial redevelopment; stands beneath ancient Oregon white oaks at Dorris Ranch Living History Farm and serves today as a historic event venue operated by Willamalane Park and Recreation District.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1h9r1D3aR4eWE3-YuMVwPJQ-sP7OD_5Gq", "Original Image Source URL": "https://www.alamy.com/stock-photo-tomseth-house-dorris-ranch-springfield-oregon-usa-2M929C3.html", "Thumbnail": ""}, {"Marker Name": "Springfield Willamette River Bridge (1875)", "Category": "Bridge / Crossing", "Latitude": 44.0452, "Longitude": -123.0358, "Namesake / Origin": "Originally built in 1875 at the 19th Avenue / Main Street river crossing in Springfield to replace Elias Briggs's 1853 licensed ferry.", "Summary / Highlights": "Historic Willamette River crossing connecting Glenwood and downtown Springfield; first built as a wooden bridge in 1875, repeatedly washed out and rebuilt after severe floods (including an 1890 iron/steel replacement), and removed in 1929 when Conde B. McCullough's new Main Street Bridge opened just upstream.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1hqfxiaDStUVIPQx3M4SiA_DiO2y3r0mJ", "Original Image Source URL": "https://eugenemagazine.com/feature-stories/a-historical-look/", "Thumbnail": ""}, {"Marker Name": "Springfield Welcome Arch (Glenwood)", "Category": "Landmark / Monument", "Latitude": 44.0445, "Longitude": -123.0375, "Namesake / Origin": "Funded and erected around 1924 by the Springfield Ladies Civic Club on 19th Avenue in Glenwood along the Pacific Highway approach to Springfield.", "Summary / Highlights": "Concrete civic gateway arch spanning 19th Avenue in Glenwood just west of the Willamette River bridge, built around 1924 by the Springfield Ladies Civic Club to welcome Model T motorists traveling the Pacific Highway (now Franklin Boulevard) into Springfield before its 1929 removal.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1hqfxiaDStUVIPQx3M4SiA_DiO2y3r0mJ", "Original Image Source URL": "https://eugenemagazine.com/feature-stories/a-historical-look/", "Thumbnail": ""}, {"Marker Name": "University of Oregon", "Category": "Landmark / Campus", "Latitude": 44.0458, "Longitude": -123.077, "Namesake / Origin": "Chartered by the Oregon Legislature on October 19, 1872, and opened in October 1876 after Eugene residents raised funds and donated land on the southern edge of town.", "Summary / Highlights": "Public flagship research university founded in Eugene in 1872 and opened in 1876; anchored by its historic old campus quad and Deady Hall (1876), the university's first building and a National Historic Landmark.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1I8-Hw4bEiPYF7_Xmy0VIdebbnxfk64cm", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Deady_Hall_-_University_of_Oregon_-_Eugene,_Oregon.jpg", "Thumbnail": ""}];
+const FACTS_DATA = [{"Marker Name": "Kelly Butte", "Year / Date": "1843–1866", "Fact Title": "Pioneer Settlement & Naming", "Fact / Blurb": "Named for Irish-born Hudson's Bay Company trapper John Kelly, who arrived in Oregon in 1843 and settled in the Kelly Butte area of Springfield in 1866 before surrounding slopes were cleared for pioneer farming and orchards.", "Newspaper Clipping Quote": "\"An Irishman was the source of the name for KELLY BUTTE, near Springfield. The man, John Kelly, first came to Oregon in 1843 as a Hudson's Bay trapper. He took part in the Mexican war, traded between Oregon and California, eventually settling at Roseburg and finally going into the milling [business]\"", "Source Citation & Link": "Eugene Register-Guard, Jan. 4, 1942, p. 23 — https://oregonnews.uoregon.edu/lccn/sn85042472/1942-01-04/ed-1/seq-23/#words=BUTTE+KELLY+Kelly+Springfield ; City of Springfield Historic Context Statement", "Drive Image URL": "", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Skinner%27s_Claim_Boundary_1846.jpg", "Thumbnail": ""}, {"Marker Name": "Kelly Butte", "Year / Date": "c. 1909", "Fact Title": "Turn-of-the-Century View of Springfield & Willamette Heights Sign", "Fact / Blurb": "Historic panoramic photograph taken from Kelly Butte (to the northwest, near modern Riverview Blvd.) looking southeast across the Willamette River bridges toward downtown Springfield and Willamette Heights—capturing the illuminated hillside sign reading \"SPRINGFIELD\" with its giant pointing hand (\"manicule\") on the distant slope.", "Newspaper Clipping Quote": "\"Lights Point the Way. The city council, at the instance of the Commercial club, is erecting a huge sign, about 100 feet long and 30 feet high, near the top of the butte. Great cut-out letters spell the name of the city, and above is to be a hand, pointing to the town. The sign will be outlined with electric lights, and is located so that, day or night, it will point passers-by on the trains to the busy city of Springfield.\" — The Morning Register, Oct. 5, 1909", "Source Citation & Link": "Springfield History Museum (SpHM archives) ; That Oregon Life (https://thatoregonlife.com/2026/09/oregon-history-springfield-forgotten-giant-hillside-sign/) ; Forgotten Oregon (https://www.facebook.com/groups/ForgottenOregon/posts/4819098148358085/)", "Drive Image URL": "https://lh3.googleusercontent.com/d/1jgnbzLgC2S3vFR1x5_mKTEZZn3gUHzit", "Original Image Source URL": "https://cf.preview.redd.it/springfield-or-view-from-kelly-butte-v0-kf4l2epvv6hd1.jpg?width=572&format=pjpg&auto=webp&s=6720c8ebe46e9ba4651d9b8ff9a738b0fc46f9bc", "Thumbnail": ""}, {"Marker Name": "Kelly Butte", "Year / Date": "1929–July 22, 1934", "Fact Title": "Motorcycle Hill-Climb Competitions & Glider Club Launches", "Fact / Blurb": "Hosted major West Coast motorcycle hill climbs and early glider launches on its steep slopes. In 1929, Springfield Police Chief Bill Davis Sr. became the first rider to climb the 350-foot east face in 9.2 seconds; in July 1934, international champion Ray Tauser competed against Davis and local riders. By 1931, the Western Oregon Glider Club also held weekly practices on Kelly Butte using tow-launched training gliders.", "Newspaper Clipping Quote": "", "Source Citation & Link": "Eugene Guard, July 22, 1934 ; Springfield History Museum / The Chronicle (https://www.chronicle1909.com/2025/02/20/atlas-excerpts-part-2-springfield-gets-moving/) ; Eugene Weekly (https://eugeneweekly.com/2023/07/26/revin-up-the-engines-at-springfield-history-museum/)", "Drive Image URL": "https://lh3.googleusercontent.com/d/12RfxCMgqVAH31WL8RVEKIJDPDcmA_x-D", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Eugene_from_Spencer_Butte.jpg", "Thumbnail": ""}, {"Marker Name": "Kelly Butte", "Year / Date": "1950-06-13", "Fact Title": "Raised Water Tower & Summit Overview", "Fact / Blurb": "A raised municipal water tower stood atop Kelly Butte overlooking 3rd, 4th, and 5th Streets in Springfield, recorded in a June 13, 1950 Dot Dotson overview photograph (Object ID 1989.001.214, Fogle Photo Collection) at the Springfield History Museum.", "Newspaper Clipping Quote": "", "Source Citation & Link": "Springfield History Museum CatalogIt, Object ID 1989.001.214 — https://hub.catalogit.app/springfield-history-museum/folder/entry/photograph-of-springfield-overview-springfield-oregon-1950.", "Drive Image URL": "https://lh3.googleusercontent.com/d/1xtiBGGKgNVh_0ScDmcg92RE33Y6g6kaM", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Eugene_and_Spencer_Butte.jpg", "Thumbnail": ""}, {"Marker Name": "Willamette Heights", "Year / Date": "July 1909 – June 1923", "Fact Title": "Illuminated \"SPRINGFIELD\" Hillside Sign & Giant Pointing Hand", "Fact / Blurb": "Announced July 17, 1909 and erected in fall 1909 by contractor Hayward & Co. on the northwestern slope of Willamette Heights (approx. 44°02'20.3\"N 123°01'17.1\"W), facing Glenwood, the Willamette River bridges, and the Southern Pacific railroad line. Funded through a community social dance and \"tag day\" (with local real estate men paying the electric bill), the cut-out letters (100–120 ft. long, 12–30 ft. high) featured a giant pointing hand (\"manicule\") aimed due north at downtown Springfield. Knocked down by January 1910 winds and rebuilt lower/stronger in March 1910, restored in 1919, and torn down prior to June 24, 1923.", "Newspaper Clipping Quote": "\"Lights Point the Way. The city council, at the instance of the Commercial club, is erecting a huge sign, about 100 feet long and 30 feet high, near the top of the butte. Great cut-out letters spell the name of the city, and above is to be a hand, pointing to the town.\" — The Morning Register, Oct. 5, 1909", "Source Citation & Link": "The Morning Register, Oct. 5, 1909 & June 24, 1923 ; Eugene Daily Guard, July 17, 1909 ; Springfield History Museum (CatalogIt 2017.003.601 / 1989.001.207) ; That Oregon Life (https://thatoregonlife.com/2026/09/oregon-history-springfield-forgotten-giant-hillside-sign/)", "Drive Image URL": "https://lh3.googleusercontent.com/d/1_Yy9SRYisjtpYF01K-Uecphc29byxnoQ", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Industries_of_War_-_Spruce_Productions_in_Oregon_-_THE_BOOTH-KELLY_LUMBER_CO.,_ELECTRIC_MILL_SPRINGFIELD,_ORE._Town_of_Springfield_in_background_-_NARA_-_31489943.jpg", "Thumbnail": ""}, {"Marker Name": "Willamette Heights", "Year / Date": "1909-10-14", "Fact Title": "Construction Delay & \"Finish the Big Hand\" Newspaper Report", "Fact / Blurb": "Contemporary newspaper report detailing how contractor Hayward & Co. paused work for a few days while waiting for the electric company to set power poles, noting that all letters were built and only needed to be placed alongside the \"big hand\" before installing lights and reflectors.", "Newspaper Clipping Quote": "\"ELECTRIC COMPANY IS VERY SLOW — The work on the big sign, 'Springfield,' has stopped for a few days... The letters that are not yet up are all made, so that all that remains to be done is to place them and finish the big hand, and then to put on the lights and reflectors.\" — The Twice-a-Week Guard, Oct. 14, 1909", "Source Citation & Link": "The Twice-a-Week Guard, Oct. 14, 1909 ; That Oregon Life (https://thatoregonlife.com/2026/09/oregon-history-springfield-forgotten-giant-hillside-sign/)", "Drive Image URL": "https://lh3.googleusercontent.com/d/1tnmaTNrGKj1_r-hEfWA8ZdXc3ovuoeOh", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Oregon_Power_Company_Substation_-_Springfield_Oregon.jpg", "Thumbnail": ""}, {"Marker Name": "Willamette Heights", "Year / Date": "c. 1910s", "Fact Title": "Reverse View Behind the Hillside Sign & Willamette River Bridges", "Fact / Blurb": "Archival photograph taken on the northwestern slope of Willamette Heights directly behind the giant \"SPRINGFIELD\" sign, showing its timber framing and rear bracing struts looking down toward the Willamette River steel truss bridges and downtown Springfield.", "Newspaper Clipping Quote": "", "Source Citation & Link": "Springfield History Museum Archives ; That Oregon Life (https://thatoregonlife.com/2026/09/oregon-history-springfield-forgotten-giant-hillside-sign/)", "Drive Image URL": "https://lh3.googleusercontent.com/d/1DXhqmrQrbTY2N6Z8RDv6tF0sXrNzIy0s", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Booth_Kelly_Lumber_Company,_Springfield,_Oregon,_showing_tail-off_from_planers_going_direct_to_sorting_chain_(3465957113).jpg", "Thumbnail": ""}, {"Marker Name": "Skinner Butte", "Year / Date": "1846", "Fact Title": "Eugene Skinner's Pioneer Cabin & Ferry Site", "Fact / Blurb": "Eugene Franklin Skinner settled at the base of the basalt hill known to the Kalapuya as Ya-po-ah in 1846, building the first Euro-American cabin on the Eugene townsite and operating a ferry across the Willamette River just below the butte.", "Newspaper Clipping Quote": "\"On the north a fir clad hill, 'Skinner's Butte' commands a matchless view of the thriving city Eugene...\" — The Eugene Guard, July 29, 1925, Image 12", "Source Citation & Link": "The Eugene Guard, July 29, 1925, Image 12 — https://oregonnews.uoregon.edu/lccn/sn96088108/1925-07-29/ed-1/seq-12/", "Drive Image URL": "https://lh3.googleusercontent.com/d/186UMRPyKSC6bV0ESZkRd1IMWd5Y-vzIQ", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Skinner_Monument.jpg", "Thumbnail": ""}, {"Marker Name": "Skinner Butte", "Year / Date": "1914-06-02", "Fact Title": "Park Board Officially Names \"Skinner's Park\"", "Fact / Blurb": "Following completion of new scenic drives up the slopes of Skinner Butte, the Eugene Park Board officially designated the hilltop reserve as \"Skinner's Park\" in honor of city founder Eugene Skinner.", "Newspaper Clipping Quote": "\"PARK NAMED FOR EUGENE SKINNER — Board Officially Names New Park on Butte Drives Completed This Week. 'Skinner's Park' is the name of the park on Skinner's butte.\" — Eugene Daily Guard, June 2, 1914, p. 1", "Source Citation & Link": "Eugene Daily Guard, June 2, 1914, p. 1 — https://oregonnews.uoregon.edu/lccn/sn96088107/1914-06-02/ed-1/seq-1/", "Drive Image URL": "https://lh3.googleusercontent.com/d/186UMRPyKSC6bV0ESZkRd1IMWd5Y-vzIQ", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Skinner%27s_Butte_Park_(Eugene,_Oregon).jpg", "Thumbnail": ""}, {"Marker Name": "Spencer Butte", "Year / Date": "1845-07-01", "Fact Title": "Early Naming Expedition & Pioneer Lore", "Fact / Blurb": "Known to the Kalapuya as Champ-a-te (\"rattlesnake\"), the 2,041-foot summit was named Spencer Butte in July 1845 during Dr. Elijah White's emigrant road exploration—linked in local history both to naturalist Spencer Fullerton Baird (uncle of Eugene Skinner) and to a Hudson's Bay Company trapper named Spencer.", "Newspaper Clipping Quote": "\"The sun of a late summer afternoon shone warm upon us as we began our ascent of the mountain.\" — University of Oregon Monthly, April 1910, p. 32", "Source Citation & Link": "University of Oregon Monthly, April 1910, p. 32 — https://oregonnews.uoregon.edu/lccn/2026234317/1910-04-01/ed-1/seq-32.pdf ; Eugene Register-Guard, Jan. 4, 1942, p. 5", "Drive Image URL": "", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Eugene_and_Spencer_Butte.jpg", "Thumbnail": ""}, {"Marker Name": "Spencer Butte", "Year / Date": "Jan. 1937 – May 23, 1938", "Fact Title": "Public Acquisition & Voter Approval of Spencer Butte Park", "Fact / Blurb": "After heirs Dr. Paul and Lizzie Giese lowered their price for 240 acres on Spencer Butte to $6,000 in early 1937 so the city could outbid loggers—aided by a grassroots community fund and a last-minute $1,000 bond guarantee—Eugene voters approved the Spencer Butte Park project by nearly a 2-to-1 margin on May 20, 1938.", "Newspaper Clipping Quote": "\"The Eugene city council, now that it has the consent of the voters in Friday's election, will make final enactment tonight at 7:30 on the new athletic field and Spencer Butte park projects. Voters approved projects by almost 2-to-1 majorities in the election.\" — Eugene Register-Guard, May 23, 1938, p. 1", "Source Citation & Link": "Eugene Register-Guard, May 23, 1938, p. 1 — https://oregonnews.uoregon.edu/lccn/sn85042472/1938-05-23/ed-1/seq-1/ ; Spencer Butte Park History", "Drive Image URL": "", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Eugene_from_Spencer_Butte.jpg", "Thumbnail": ""}, {"Marker Name": "Hendricks Park", "Year / Date": "Nov. 1906 – 1911", "Fact Title": "Donation & Opening of Eugene's First City Park", "Fact / Blurb": "In November 1906, former Eugene mayor Thomas G. Hendricks and his wife Martha deeded 47 acres of Fairmount Hills oak woodland to the City of Eugene, which purchased 31 adjacent acres to form the 78-acre Hendricks Park; by 1909–1911, Summit Avenue access and winding pleasure drives opened the hillside park to visitors.", "Newspaper Clipping Quote": "\"Hendricks park is splendid, because its natural scenery needs little aid from man.\" — Morning Register, Sept. 28, 1927, p. 6", "Source Citation & Link": "Morning Register, Oct. 12, 1909, p. 5 — https://oregonnews.uoregon.edu/lccn/sn96088115/1909-10-12/ed-1/seq-5/ ; Morning Register, Sept. 28, 1927, p. 6 — https://oregonnews.uoregon.edu/lccn/sn96088115/1927-09-28/ed-1/seq-6/ ; Friends of Hendricks Park", "Drive Image URL": "https://lh3.googleusercontent.com/d/1BClkbG5t5xbErL5hjNn-TXRIj7p8k0G8", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Hendricks_Park,_Eugene_-_DPLA_-_308dcd6d6bf01f37d70f7fab321619c6.jpg", "Thumbnail": ""}, {"Marker Name": "Hendricks Park", "Year / Date": "1938", "Fact Title": "WPA Construction of F.M. Wilkins Memorial Picnic Shelter", "Fact / Blurb": "Constructed by the Works Progress Administration (WPA) in 1938 and dedicated on Francis M. Wilkins' 90th birthday, the natural stone and timber picnic lodge honored the civic leader instrumental in founding and developing Hendricks Park.", "Newspaper Clipping Quote": "\"A new picnic lodge, built by the Works Progress Administration in Hendricks park, was dedicated Sunday to the city and to Francis M. Wilkins...\" — Eugene Register-Guard, August 1938", "Source Citation & Link": "Eugene Register-Guard, August 1938 ; Friends of Hendricks Park History — https://friendsofhendrickspark.org/park-history/", "Drive Image URL": "https://lh3.googleusercontent.com/d/1BClkbG5t5xbErL5hjNn-TXRIj7p8k0G8", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Hendricks_Park.jpg", "Thumbnail": ""}, {"Marker Name": "Dorris Ranch", "Year / Date": "Oct. 27, 1892 – 1903", "Fact Title": "Founding of America's First Commercial Filbert Orchard", "Fact / Blurb": "On October 27, 1892, George A. and Lulu Dorris purchased 277.87 acres of river-bottom land in south Springfield (originally settled in 1851 by William Masterson) and planted European filbert nursery stock around 1892–1903, launching the first commercial hazelnut industry in the United States.", "Newspaper Clipping Quote": "\"Speaking at a luncheon held yesterday for advertising representatives of the Hill lines, George A. Dorris, of Springfield, told of the opportunities for profits in filbert growing in Western Oregon. He speaks with authority, for he is the pioneer filbert grower of the Pacific Northwest.\" — Morning Register, Dec. 6, 1922, p. 4", "Source Citation & Link": "Morning Register, Dec. 6, 1922, p. 4 — https://oregonnews.uoregon.edu/lccn/sn96088115/1922-12-06/ed-1/seq-4/ ; National Register of Historic Places Nomination (Dorris Ranch)", "Drive Image URL": "https://lh3.googleusercontent.com/d/1aLiWSYw8QpsqEyvDPoP7Ba8XjIF9uLm3", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Dorris_Ranch_(Homestead_House)_(Eugene,_Oregon).jpg", "Thumbnail": ""}, {"Marker Name": "Goodpasture Covered Bridge", "Year / Date": "1938", "Fact Title": "Second-Longest Covered Bridge in Oregon Built for $13,154", "Fact / Blurb": "Built across the McKenzie River near Vida in 1938 for just $13,154 and named for pioneer farmer Benjamin Franklin Goodpasture, this 165-foot covered Howe truss span is Oregon's second-longest covered bridge—designed with Gothic-style louvered windows and heavy timbers capable of carrying both local families and logging trucks.", "Newspaper Clipping Quote": "\"McKenzie Too High For Bridge Work\" — High McKenzie River water in mid-October 1937 forced the Lane County crew building the Goodpasture bridge below Vida to halt work temporarily and shift to building an Amazon Slough bridge on Chambers Street (Eugene Register-Guard, Oct. 19, 1937, p. 1).", "Source Citation & Link": "Travel Lane County — https://www.eugenecascadescoast.org/explore/history-culture-museums/covered-bridges/goodpasture-covered-bridge/ ; Oregon Covered Bridges Report (OPRD) ; Eugene Register-Guard, Oct. 19, 1937, p. 1 — https://oregonnews.uoregon.edu/lccn/sn85042472/1937-10-19/ed-1/seq-1/", "Drive Image URL": "https://lh3.googleusercontent.com/d/1-x4H7-hDW1YuJje8WIbcP_2w4FlPSwq0", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Goodpasture_Covered_Bridge_-_Vida_Oregon.jpg", "Thumbnail": ""}, {"Marker Name": "Pengra Covered Bridge", "Year / Date": "1904–1938", "Fact Title": "Built with 126-Foot One-Piece Booth-Kelly Timbers", "Fact / Blurb": "Spanning Fall Creek along the old Pengra-Unity railroad grade (named for Oregon Surveyor General B. J. Pengra), the 1938 Pengra Covered Bridge replaced a 1904 span and was built using two of the longest single-piece bridge timbers ever cut in Oregon—126-foot rough-hewn lower chords milled at Springfield's Booth-Kelly Lumber Company.", "Newspaper Clipping Quote": "\"Huge Timbers Moved\" — County bridge foreman Arthur Striker directed the hauling of two massive rough-hewn timbers cut near Hendricks Bridge for the new Pengra bridge on Fall Creek, measuring 14 by 18 inches and 130 feet and 100 feet long (Eugene Register-Guard, May 19, 1938, p. 4).", "Source Citation & Link": "National Register of Historic Places Nomination (Pengra Bridge) — https://npgallery.nps.gov/GetAsset/d6c8ff67-f2e5-4bdc-9602-1dfd56db8399 ; Eugene Register-Guard, May 19, 1938, p. 4 — https://oregonnews.uoregon.edu/lccn/sn85042472/1938-05-19/ed-1/seq-4/", "Drive Image URL": "", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Pengra_Covered_Bridge_-_Jasper_Oregon.jpg", "Thumbnail": ""}, {"Marker Name": "Hayden Railroad Bridge", "Year / Date": "1882 / 1901", "Fact Title": "Recycled 1882 Utah Transcontinental Bridge Is Oregon's Oldest Intact Bridge", "Fact / Blurb": "Fabricated in 1882 by Phoenix Bridge Works for the transcontinental railroad in Utah, this hollow-column wrought-iron Whipple truss was disassembled, shipped to Springfield, and re-erected across the McKenzie River by Southern Pacific in 1901—making it the oldest intact bridge standing in Oregon today.", "Newspaper Clipping Quote": "", "Source Citation & Link": "HistoricBridges.org (Hayden Bridge) — https://historicbridges.org/bridges/browser/?bridgebrowser=oregon/hayden/ ; Eugene Weekly — https://eugeneweekly.com/2021/09/09/take-this-bridge-please/", "Drive Image URL": "https://lh3.googleusercontent.com/d/1NGQyV3DyuP3PvvtyokNkQaAyBkxq07yk", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Hayden_Bridge.jpg", "Thumbnail": ""}, {"Marker Name": "Booth-Kelly Lumber Mill Complex", "Year / Date": "1911-07-28", "Fact Title": "\"Mill City\" Boom & the Great July 28, 1911 Sawmill Fire", "Fact / Blurb": "Operating at the south end of 7th Street from the early 1900s, the Booth-Kelly Lumber Company employed most of Springfield's workforce and earned the town the nickname \"Mill City\"—surviving a massive July 28, 1911 fire that engulfed its sawmill and lumberyard before rebuilding into one of Oregon's largest timber plants.", "Newspaper Clipping Quote": "", "Source Citation & Link": "City of Springfield Lumber Heritage Context Statement (1901–1970) — https://www.springfield-or.gov/wp-content/uploads/2019/01/Spfd_LumberContext-II_101817_Resized.pdf ; Booth Kelly Makers District History — https://www.boothkellymakers.org/history", "Drive Image URL": "", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Industries_of_War_-_Spruce_Productions_in_Oregon_-_THE_BOOTH-KELLY_LUMBER_CO.,_ELECTRIC_MILL_SPRINGFIELD,_ORE._Town_of_Springfield_in_background_-_NARA_-_31489943.jpg", "Thumbnail": ""}, {"Marker Name": "Oregon Power Company Substation (Springfield Museum)", "Year / Date": "1911", "Fact Title": "1911 Electrical Substation Turned Springfield History Museum", "Fact / Blurb": "Constructed at 590 Main Street in 1911 as an electrical substation for the Oregon Power Company during Springfield's streetcar and civic electrification boom, the sturdy brick-and-concrete building followed a prototype shared with Albany and now houses the Springfield History Museum.", "Newspaper Clipping Quote": "", "Source Citation & Link": "Oregon Historic Sites Database (Site 20494) — https://heritagedata.prd.state.or.us/historic/index.cfm?do=v.dsp_siteSummary&resultDisplay=20494 ; Travel Lane County — https://www.eugenecascadescoast.org/listing/springfield-history-museum/421/", "Drive Image URL": "", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Oregon_Power_Company_Substation_-_Springfield_Oregon.jpg", "Thumbnail": ""}, {"Marker Name": "Smeede Hotel", "Year / Date": "1884–1896", "Fact Title": "Lane County's Oldest Surviving Brick Hotel & William Jennings Bryan Stop", "Fact / Blurb": "Built on Willamette Street in 1884–1885 by contractor George H. Park and bought before completion by Stephen Smeede for $12,000, the three-story Italianate Smeede Hotel is Lane County's oldest surviving brick hotel—hosting presidential candidate William Jennings Bryan during his 1896 whistle-stop campaign.", "Newspaper Clipping Quote": "", "Source Citation & Link": "Oregon Cultural Resource Inventory (Smeede Hotel, 767 Willamette St.) — https://heritagedata.prd.state.or.us/historic/index.cfm?do=main.loadFile&load=63035.pdf", "Drive Image URL": "https://lh3.googleusercontent.com/d/1VDVe3xyMMQXyvehf3j-lkr3clr5Q8ADp", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Smeede_Hotel_Building_(Eugene,_Oregon).jpg", "Thumbnail": ""}, {"Marker Name": "Unity Covered Bridge", "Year / Date": "1890 / 1936", "Fact Title": "Built with a Full-Length East Window for Crossroads Visibility", "Fact / Blurb": "Constructed in 1936 for $4,400 to replace Nels Roney's 1890 span over Big Fall Creek near Lowell, the 90-foot Unity Covered Bridge features a giant continuous window along its entire east wall—designed specifically so drivers entering from the adjoining crossroads could spot oncoming traffic inside the tunnel.", "Newspaper Clipping Quote": "", "Source Citation & Link": "Travel Lane County (Unity Covered Bridge) — https://www.eugenecascadescoast.org/explore/history-culture-museums/covered-bridges/unity-covered-bridge/ ; National Register of Historic Places (Ref. 79002087)", "Drive Image URL": "https://lh3.googleusercontent.com/d/1XL8WmlYfYL8NSG21hg59-_jReeqvs4pA", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Unity_Bridge_(Lowell,_Oregon).jpg", "Thumbnail": ""}, {"Marker Name": "Parvin Covered Bridge", "Year / Date": "1917–1921", "Fact Title": "Replaced After Inspector Found Timbers \"Little Better Than a Powder\"", "Fact / Blurb": "After bridge inspector J. W. McArthur condemned the 1880s Lost Creek span in 1917—noting its main chords were \"little better than a powder from worm action\"—Lane County hired builder George W. Breeding in 1921 to construct today's 75-foot Parvin Covered Bridge for $3,617.", "Newspaper Clipping Quote": "", "Source Citation & Link": "National Register of Historic Places / Wikipedia (Parvin Bridge, Ref. 79003767) — https://en.wikipedia.org/wiki/Parvin_Bridge ; Travel Lane County — https://www.eugenecascadescoast.org/explore/history-culture-museums/covered-bridges/parvin-covered-bridge/", "Drive Image URL": "https://lh3.googleusercontent.com/d/1WuBj5iEquK2OoK_sN9qymMHqZC4UDZkf", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Parvin_Bridge_(Dexter,_Oregon).jpg", "Thumbnail": ""}, {"Marker Name": "Lowell Covered Bridge", "Year / Date": "1907 / 1945", "Fact Title": "Oregon's Widest Covered Bridge Replaced a Truck-Damaged 1907 Span", "Fact / Blurb": "After a heavy truck knocked Nels Roney's 1907 covered bridge out of alignment in the 1940s, Lane County built the 165-foot Lowell Covered Bridge in 1945 for $25,473 (adding its housing in 1947)—creating Oregon's widest historic covered bridge with a 24-foot interior roadway, later raised six feet in 1953 ahead of Dexter Reservoir.", "Newspaper Clipping Quote": "\"Lowell Bridge Is Ordered Closed\" — County Judge Clinton Hurd ordered the 1907 covered Lowell bridge barricaded and closed indefinitely after a load of logs rolled off a truck and severely damaged the span, forcing traffic onto the Jasper bridge detour until a replacement could be built (Eugene Register-Guard, Dec. 8, 1944, p. 9).", "Source Citation & Link": "Travel Lane County (Lowell Covered Bridge) — https://www.eugenecascadescoast.org/explore/history-culture-museums/covered-bridges/lowell-covered-bridge-interpretive-center/ ; National Register of Historic Places (Ref. 79002085) ; Eugene Register-Guard, Dec. 8, 1944, p. 9 — https://oregonnews.uoregon.edu/lccn/sn85042472/1944-12-08/ed-1/seq-9/", "Drive Image URL": "https://lh3.googleusercontent.com/d/1bIp4bakUQRxeJqrT1t7o---pFb-pwlHn", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Lowell_Covered_Bridge_-_Lowell_Oregon.jpg", "Thumbnail": ""}, {"Marker Name": "Tomseth House", "Year / Date": "c. 1907–1910 / 1980s", "Fact Title": "Relocated from Willamette Heights to Save It from Demolition", "Fact / Blurb": "Built around 1907–1910 in Springfield's Willamette Heights neighborhood—not on the original Dorris filbert farm—the Tomseth House was physically moved across town to Dorris Ranch in the 1980s when its original hillside lot was redeveloped, preserving it beneath the ranch's heritage oak grove.", "Newspaper Clipping Quote": "", "Source Citation & Link": "Willamalane Park and Recreation District (Dorris Ranch / Tomseth House) — https://www.willamalane.org/places/tomseth-house", "Drive Image URL": "https://lh3.googleusercontent.com/d/1h9r1D3aR4eWE3-YuMVwPJQ-sP7OD_5Gq", "Original Image Source URL": "https://www.alamy.com/stock-photo-tomseth-house-dorris-ranch-springfield-oregon-usa-2M929C3.html", "Thumbnail": ""}, {"Marker Name": "Springfield Welcome Arch (Glenwood)", "Year / Date": "c. 1924–1929", "Fact Title": "Springfield Ladies Civic Club Welcome Arch on 19th Avenue", "Fact / Blurb": "Around 1924, the Springfield Ladies Civic Club funded a concrete welcome arch spanning 19th Avenue in Glenwood along the old Pacific Highway (now Franklin Boulevard), greeting motorists just before they crossed the Willamette River into downtown Springfield; it stood until the 1929 bridge realignment.", "Newspaper Clipping Quote": "", "Source Citation & Link": "Eugene Magazine (\"A Historical Look at Springfield,\" Springfield History Museum permanent collection) — https://eugenemagazine.com/feature-stories/a-historical-look/", "Drive Image URL": "https://lh3.googleusercontent.com/d/1hqfxiaDStUVIPQx3M4SiA_DiO2y3r0mJ", "Original Image Source URL": "https://eugenemagazine.com/feature-stories/a-historical-look/", "Thumbnail": ""}, {"Marker Name": "Springfield Willamette River Bridge (1875)", "Year / Date": "1875–1929", "Fact Title": "Flood-Battered 1875 Crossing Replaced by McCullough's Main Street Bridge", "Fact / Blurb": "Built at 19th Avenue in 1875 to replace Elias Briggs's 1853 ferry, Springfield's original wooden Willamette River bridge was swept away and rebuilt multiple times after major floods (including an 1890 iron/steel span) before being removed in 1929 when Conde B. McCullough's current Main Street Bridge opened just upstream.", "Newspaper Clipping Quote": "", "Source Citation & Link": "Eugene Magazine (\"A Historical Look at Springfield,\" Springfield History Museum permanent collection) — https://eugenemagazine.com/feature-stories/a-historical-look/", "Drive Image URL": "https://lh3.googleusercontent.com/d/1hqfxiaDStUVIPQx3M4SiA_DiO2y3r0mJ", "Original Image Source URL": "https://eugenemagazine.com/feature-stories/a-historical-look/", "Thumbnail": ""}, {"Marker Name": "University of Oregon", "Year / Date": "1876", "Fact Title": "Deady Hall: First Campus Building Saved by Local Fundraising", "Fact / Blurb": "Designed by Portland architect W. W. Piper in the Second Empire style, Deady Hall opened in October 1876 as the University of Oregon's sole building—after local Eugene citizens raised funds and pledged agricultural goods to finish construction during the Panic of 1873—and was later named for federal judge and Board of Regents president Matthew Deady.", "Newspaper Clipping Quote": "", "Source Citation & Link": "National Park Service / National Historic Landmark Nomination & University of Oregon Architecture (Deady Hall) — https://commons.wikimedia.org/wiki/File:Deady_Hall_-_University_of_Oregon_-_Eugene,_Oregon.jpg", "Drive Image URL": "https://lh3.googleusercontent.com/d/1I8-Hw4bEiPYF7_Xmy0VIdebbnxfk64cm", "Original Image Source URL": "https://commons.wikimedia.org/wiki/File:Deady_Hall_-_University_of_Oregon_-_Eugene,_Oregon.jpg", "Thumbnail": ""}];
+
+const CATEGORY_COLORS = {
+  "Butte / Peak": "#8b3a2b",
+  "Neighborhood / Park": "#2e6f40",
+  "Bridge / Crossing": "#1f5f8b",
+  "Mill / Industry": "#8a5a00",
+  "Historic Building": "#6a3d7a",
+  "Landmark / Monument": "#b04a2f",
+  "Landmark / Campus": "#1b4d3e"
+};
+
+function getColor(cat) {
+  return CATEGORY_COLORS[cat] || "#4a5568";
+}
+
+function linkify(text) {
+  if (!text) return "";
+  const escaped = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return escaped.replace(/(https?:\/\/[^\s;)]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+
+function getPrimaryImage(item) {
+  return (item["Drive Image URL"] || "").trim() || "";
+}
+
+const map = L.map("map").setView([44.042, -123.045], 12);
+
+const BASEMAPS = {
+  esri_topo: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19,
+    attribution: 'Tiles &copy; Esri'
+  }),
+  esri_street: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19,
+    attribution: 'Tiles &copy; Esri'
+  }),
+  esri_imagery: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19,
+    attribution: 'Tiles &copy; Esri'
+  }),
+  usgs_topo: L.tileLayer("https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 16,
+    attribution: 'Tiles &copy; USGS'
+  })
+};
+
+let currentBase = BASEMAPS.esri_topo.addTo(map);
+const basemapSelect = document.getElementById("basemapSelect");
+basemapSelect.addEventListener("change", () => {
+  if (currentBase) map.removeLayer(currentBase);
+  currentBase = BASEMAPS[basemapSelect.value] || BASEMAPS.esri_topo;
+  currentBase.addTo(map);
+});
+
+const categorySelect = document.getElementById("categoryFilter");
+const categories = [...new Set(MARKERS_DATA.map(m => m["Category"]).filter(Boolean))];
+categories.forEach(cat => {
+  const opt = document.createElement("option");
+  opt.value = cat;
+  opt.textContent = cat;
+  categorySelect.appendChild(opt);
+});
+
+let markerLayers = [];
+let activeMarkerName = null;
+
+function createPinIcon(color, isSelected) {
+  const size = isSelected ? 22 : 16;
+  return L.divIcon({
+    className: "custom-pin",
+    html: `<div style="
+      width:${size}px;
+      height:${size}px;
+      background:${color};
+      border:3px solid #fff;
+      border-radius:50%;
+      box-shadow:0 2px 6px rgba(0,0,0,0.45);
+    "></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2]
+  });
+}
+
+function renderOverview(filteredMarkers) {
+  activeMarkerName = null;
+  const sidebar = document.getElementById("sidebar");
+  const legendHtml = categories.map(cat =>
+    `<span class="legend-item"><span class="dot" style="background:${getColor(cat)}"></span>${cat}</span>`
+  ).join("");
+
+  const listHtml = filteredMarkers.map(m => {
+    const count = FACTS_DATA.filter(f => f["Marker Name"] === m["Marker Name"]).length;
+    return `<li onclick="selectLandmarkByName('${m["Marker Name"].replace(/'/g, "\\'")}')">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <strong style="font-family:Georgia,serif;font-size:1rem;">${m["Marker Name"]}</strong>
+        <span style="font-family:sans-serif;font-size:0.72rem;color:#fff;background:${getColor(m["Category"])};padding:2px 8px;border-radius:999px;">${m["Category"]}</span>
+      </div>
+      <div style="font-family:sans-serif;font-size:0.8rem;color:#625850;margin-top:4px;">
+        ${count} historical ${count === 1 ? "fact" : "facts"} · Click to inspect
+      </div>
+    </li>`;
+  }).join("");
+
+  sidebar.innerHTML = `
+    <div class="section-label" style="margin-top:0;">Interactive Archive Explorer</div>
+    <h2 class="card-title">Click any pin on the map</h2>
+    <p class="body-text">Select a landmark pin to inspect its namesake origin, archival photographs, and primary-source clippings from <em>Historic Oregon Newspapers</em>.</p>
+    <div class="legend">${legendHtml}</div>
+    <div class="section-label">Showing ${filteredMarkers.length} Landmarks</div>
+    <ul class="landmark-list">${listHtml}</ul>
+  `;
+}
+
+function renderDetail(marker) {
+  activeMarkerName = marker["Marker Name"];
+  const sidebar = document.getElementById("sidebar");
+  const relatedFacts = FACTS_DATA.filter(f => f["Marker Name"] === marker["Marker Name"]);
+  const mainImg = getPrimaryImage(marker);
+
+  const factsHtml = relatedFacts.length
+    ? relatedFacts.map(f => {
+        const factImg = getPrimaryImage(f);
+        return `
+          <div class="fact-card">
+            <div class="fact-year">${f["Year / Date"] || "Historical Record"}</div>
+            <div class="fact-heading">${f["Fact Title"] || ""}</div>
+            ${factImg && factImg !== mainImg ? `<img class="hero-img" style="max-height:180px;margin-top:8px;" src="${factImg}" alt="${f["Fact Title"]}" onerror="this.style.display='none'" />` : ""}
+            <p class="body-text" style="margin-bottom:6px;">${f["Fact / Blurb"] || ""}</p>
+            ${f["Newspaper Clipping Quote"] ? `<blockquote>${f["Newspaper Clipping Quote"]}</blockquote>` : ""}
+            ${f["Source Citation & Link"] ? `<div class="source-links"><strong>Source:</strong> ${linkify(f["Source Citation & Link"])}</div>` : ""}
+          </div>
+        `;
+      }).join("")
+    : `<p class="body-text" style="color:#625850;">No individual newspaper clipping rows linked yet.</p>`;
+
+  sidebar.innerHTML = `
+    <button type="button" onclick="resetView()" style="margin-bottom:12px;background:#303631;border-color:#303631;font-size:0.78rem;">&larr; Back to All Landmarks</button>
+    <div><span class="badge" style="background:${getColor(marker["Category"])}">${marker["Category"]}</span></div>
+    <h2 class="card-title">${marker["Marker Name"]}</h2>
+    <div class="coords">${Number(marker["Latitude"]).toFixed(4)}, ${Number(marker["Longitude"]).toFixed(4)}</div>
+    ${mainImg ? `<img class="hero-img" src="${mainImg}" alt="${marker["Marker Name"]}" onerror="this.style.display='none'" />` : ""}
+    <div class="section-label">Namesake / Origin</div>
+    <p class="body-text">${marker["Namesake / Origin"] || "—"}</p>
+    <div class="section-label">Summary &amp; Highlights</div>
+    <p class="body-text">${marker["Summary / Highlights"] || "—"}</p>
+    ${marker["Original Image Source URL"] ? `<div class="source-links" style="margin-bottom:10px;"><strong>Image Archive Link:</strong> ${linkify(marker["Original Image Source URL"])}</div>` : ""}
+    <div class="section-label">Archival Facts &amp; Newspaper Clippings (${relatedFacts.length})</div>
+    ${factsHtml}
+  `;
+}
+
+function selectLandmarkByName(name) {
+  const found = markerLayers.find(item => item.data["Marker Name"] === name);
+  if (found) {
+    map.setView([Number(found.data["Latitude"]), Number(found.data["Longitude"])], 14, { animate: true });
+    renderDetail(found.data);
+    updatePinStyles();
+  }
+}
+
+function updatePinStyles() {
+  markerLayers.forEach(item => {
+    const isSelected = item.data["Marker Name"] === activeMarkerName;
+    item.layer.setIcon(createPinIcon(getColor(item.data["Category"]), isSelected));
+  });
+}
+
+function applyFilters() {
+  const cat = categorySelect.value;
+  const q = document.getElementById("searchBox").value.trim().toLowerCase();
+
+  markerLayers.forEach(item => map.removeLayer(item.layer));
+  markerLayers = [];
+
+  const filtered = MARKERS_DATA.filter(m => {
+    const matchesCat = (cat === "ALL" || m["Category"] === cat);
+    if (!matchesCat) return false;
+    if (!q) return true;
+    const relatedFactsText = FACTS_DATA
+      .filter(f => f["Marker Name"] === m["Marker Name"])
+      .map(f => Object.values(f).join(" "))
+      .join(" ");
+    const haystack = (Object.values(m).join(" ") + " " + relatedFactsText).toLowerCase();
+    return haystack.includes(q);
+  });
+
+  filtered.forEach(m => {
+    const lat = parseFloat(m["Latitude"]);
+    const lng = parseFloat(m["Longitude"]);
+    if (isNaN(lat) || isNaN(lng)) return;
+
+    const layer = L.marker([lat, lng], {
+      icon: createPinIcon(getColor(m["Category"]), m["Marker Name"] === activeMarkerName)
+    }).addTo(map);
+
+    layer.bindTooltip(m["Marker Name"], { direction: "top", offset: [0, -8] });
+    layer.on("click", () => {
+      renderDetail(m);
+      updatePinStyles();
+    });
+    markerLayers.push({ data: m, layer });
+  });
+
+  if (!activeMarkerName || !filtered.some(m => m["Marker Name"] === activeMarkerName)) {
+    renderOverview(filtered);
+  }
+}
+
+function resetView() {
+  activeMarkerName = null;
+  updatePinStyles();
+  if (markerLayers.length) {
+    const group = L.featureGroup(markerLayers.map(i => i.layer));
+    map.fitBounds(group.getBounds().pad(0.15));
+  }
+  applyFilters();
+}
+
+categorySelect.addEventListener("change", applyFilters);
+document.getElementById("searchBox").addEventListener("input", applyFilters);
+document.getElementById("resetBtn").addEventListener("click", () => {
+  categorySelect.value = "ALL";
+  document.getElementById("searchBox").value = "";
+  resetView();
+});
+
+applyFilters();
+if (markerLayers.length) {
+  const group = L.featureGroup(markerLayers.map(i => i.layer));
+  map.fitBounds(group.getBounds().pad(0.15));
+}
+</script>
+</body>
+</html>
