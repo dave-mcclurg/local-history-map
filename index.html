@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Eugene–Springfield Historic Map</title>
+<title>Interactive Historic Map</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗺️</text></svg>" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   :root {
@@ -237,52 +238,95 @@
 <body>
 <header>
   <div>
-    <h1>Eugene–Springfield Historic Map</h1>
-    <div class="subtitle">Interactive Map · Powered by markers.csv &amp; facts.csv</div>
+    <h1 id="pageTitle"></h1>
+    <div class="subtitle" id="pageSubtitle"></div>
   </div>
   <div class="controls">
-    <input type="text" id="searchBox" placeholder="Search landmarks, people, years..." />
-    <select id="categoryFilter">
-      <option value="ALL">All Categories</option>
-    </select>
-    <select id="basemapSelect" title="Switch Map Tiles">
-      <option value="esri_topo">Esri World Topo (Default)</option>
-      <option value="esri_street">Esri World Street</option>
-      <option value="esri_imagery">Esri Satellite</option>
-      <option value="usgs_topo">USGS US Topo</option>
-    </select>
-    <button id="resetBtn" type="button">All Pins</button>
+    <input type="text" id="searchBox" />
+    <select id="categoryFilter"></select>
+    <select id="basemapSelect"></select>
+    <button id="resetBtn" type="button"></button>
   </div>
 </header>
 
 <div class="workspace">
   <div id="map"></div>
-  <aside id="sidebar">
-    <div class="section-label" style="margin-top:0;">Loading Data</div>
-    <p class="body-text">Fetching <code>markers.csv</code> and <code>facts.csv</code>...</p>
-  </aside>
+  <aside id="sidebar"></aside>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const CATEGORY_COLORS = {
-  "Butte / Peak": "#8b3a2b",
-  "Neighborhood / Park": "#2e6f40",
-  "Bridge / Crossing": "#1f5f8b",
-  "Mill / Industry": "#8a5a00",
-  "Historic Building": "#6a3d7a",
-  "Landmark / Monument": "#b04a2f",
-  "Landmark / Campus": "#1b4d3e"
+const DEFAULT_PALETTE = [
+  "#8b3a2b",
+  "#2e6f40",
+  "#1f5f8b",
+  "#8a5a00",
+  "#6a3d7a",
+  "#b04a2f",
+  "#1b4d3e",
+  "#3d5a80",
+  "#6b705c"
+];
+
+let APP_META = {
+  title: "Interactive Historic Map",
+  subtitle: "",
+  overviewEyebrow: "Archive Explorer",
+  overviewHeading: "Select a Landmark",
+  overviewDescription: "Choose a pin on the map or from the list below to inspect its records.",
+  allCategoriesLabel: "All Categories",
+  searchPlaceholder: "Search...",
+  resetLabel: "All Pins",
+  backLabel: "Back to All",
+  namesakeLabel: "Namesake / Origin",
+  summaryLabel: "Summary & Highlights",
+  imageLinkLabel: "Image Source",
+  factsSectionLabel: "Linked Records",
+  noFactsText: "No linked records yet.",
+  sourceLabel: "Source",
+  singularRecordLabel: "record",
+  pluralRecordLabel: "records",
+  inspectHintLabel: "Click to inspect",
+  showingLabel: "Showing",
+  itemsLabel: "Landmarks",
+  loadingEyebrow: "Loading",
+  loadingText: "Fetching CSV data...",
+  errorEyebrow: "Data Load Error",
+  errorHeading: "Could not load CSV files.",
+  errorHelp: "Verify the file paths or URLs passed via ?markers=...&facts=... and ensure they are accessible over HTTP/HTTPS.",
+  basemaps: [
+    { id: "esri_topo", label: "Esri World Topo" },
+    { id: "esri_street", label: "Esri World Street" },
+    { id: "esri_imagery", label: "Esri Satellite" },
+    { id: "usgs_topo", label: "USGS US Topo" }
+  ]
 };
 
+let CATEGORY_COLORS = {};
 let MARKERS_DATA = [];
 let FACTS_DATA = [];
 let categories = [];
 let markerLayers = [];
 let activeMarkerName = null;
 
+function getUrlParams() {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    markersUrl: params.get("markers") || "markers.csv",
+    factsUrl: params.get("facts") || "facts.csv",
+    metaUrl: params.get("meta") || "",
+    titleParam: params.get("title") || "",
+    subtitleParam: params.get("subtitle") || ""
+  };
+}
+
 function getColor(cat) {
-  return CATEGORY_COLORS[cat] || "#4a5568";
+  if (!cat) return "#4a5568";
+  if (!CATEGORY_COLORS[cat]) {
+    const idx = Object.keys(CATEGORY_COLORS).length % DEFAULT_PALETTE.length;
+    CATEGORY_COLORS[cat] = DEFAULT_PALETTE[idx];
+  }
+  return CATEGORY_COLORS[cat];
 }
 
 function escapeHtml(text) {
@@ -303,10 +347,9 @@ function linkify(text) {
 }
 
 function getPrimaryImage(item) {
-  return (item["Drive Image URL"] || "").trim() || "";
+  return (item["Drive Image URL"] || item["Image URL"] || "").trim() || "";
 }
 
-// Standard RFC-4180 CSV parser supporting quoted multiline fields and escaped quotes
 function parseCsv(csvText) {
   const rows = [];
   let row = [];
@@ -370,6 +413,37 @@ function parseCsv(csvText) {
   return records;
 }
 
+function applyMetaRow(row) {
+  const key = (row["Key"] || row["key"] || row["Setting"] || "").trim();
+  const val = (row["Value"] || row["value"] || "").trim();
+  if (!key) return;
+  if (key.startsWith("color:")) {
+    const catName = key.slice("color:".length).trim();
+    if (catName && val) CATEGORY_COLORS[catName] = val;
+  } else if (Object.prototype.hasOwnProperty.call(APP_META, key)) {
+    APP_META[key] = val;
+  }
+}
+
+function renderChromeText() {
+  document.title = APP_META.title;
+  document.getElementById("pageTitle").textContent = APP_META.title;
+  document.getElementById("pageSubtitle").textContent = APP_META.subtitle;
+  document.getElementById("searchBox").placeholder = APP_META.searchPlaceholder;
+  document.getElementById("resetBtn").textContent = APP_META.resetLabel;
+
+  const basemapSelect = document.getElementById("basemapSelect");
+  const prevBase = basemapSelect.value || "esri_topo";
+  basemapSelect.innerHTML = "";
+  APP_META.basemaps.forEach(b => {
+    const opt = document.createElement("option");
+    opt.value = b.id;
+    opt.textContent = b.label;
+    basemapSelect.appendChild(opt);
+  });
+  basemapSelect.value = prevBase;
+}
+
 const map = L.map("map").setView([44.042, -123.045], 12);
 
 const BASEMAPS = {
@@ -428,23 +502,24 @@ function renderOverview(filteredMarkers) {
   const listHtml = filteredMarkers.map(m => {
     const markerName = m["Marker Name"] || "";
     const count = FACTS_DATA.filter(f => f["Marker Name"] === markerName).length;
+    const unit = count === 1 ? APP_META.singularRecordLabel : APP_META.pluralRecordLabel;
     return `<li data-marker-name="${escapeHtml(markerName)}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <strong style="font-family:Georgia,serif;font-size:1rem;">${escapeHtml(markerName)}</strong>
         <span style="font-family:sans-serif;font-size:0.72rem;color:#fff;background:${getColor(m["Category"])};padding:2px 8px;border-radius:999px;">${escapeHtml(m["Category"])}</span>
       </div>
       <div style="font-family:sans-serif;font-size:0.8rem;color:#625850;margin-top:4px;">
-        ${count} historical ${count === 1 ? "fact" : "facts"} · Click to inspect
+        ${count} ${escapeHtml(unit)} · ${escapeHtml(APP_META.inspectHintLabel)}
       </div>
     </li>`;
   }).join("");
 
   sidebar.innerHTML = `
-    <div class="section-label" style="margin-top:0;">Interactive Archive Explorer</div>
-    <h2 class="card-title">Click any pin on the map</h2>
-    <p class="body-text">Select a landmark pin to inspect its namesake origin, archival photographs, and primary-source clippings from <em>Historic Oregon Newspapers</em>.</p>
+    <div class="section-label" style="margin-top:0;">${escapeHtml(APP_META.overviewEyebrow)}</div>
+    <h2 class="card-title">${escapeHtml(APP_META.overviewHeading)}</h2>
+    <p class="body-text">${escapeHtml(APP_META.overviewDescription)}</p>
     <div class="legend">${legendHtml}</div>
-    <div class="section-label">Showing ${filteredMarkers.length} Landmarks</div>
+    <div class="section-label">${escapeHtml(APP_META.showingLabel)} ${filteredMarkers.length} ${escapeHtml(APP_META.itemsLabel)}</div>
     <ul class="landmark-list">${listHtml}</ul>
   `;
 
@@ -466,29 +541,29 @@ function renderDetail(marker) {
         const factImg = getPrimaryImage(f);
         return `
           <div class="fact-card">
-            <div class="fact-year">${escapeHtml(f["Year / Date"] || "Historical Record")}</div>
+            <div class="fact-year">${escapeHtml(f["Year / Date"] || "")}</div>
             <div class="fact-heading">${escapeHtml(f["Fact Title"] || "")}</div>
             ${factImg && factImg !== mainImg ? `<img class="hero-img" style="max-height:180px;margin-top:8px;" src="${escapeHtml(factImg)}" alt="${escapeHtml(f["Fact Title"])}" onerror="this.style.display='none'" />` : ""}
             <p class="body-text" style="margin-bottom:6px;">${escapeHtml(f["Fact / Blurb"] || "")}</p>
             ${f["Newspaper Clipping Quote"] ? `<blockquote>${escapeHtml(f["Newspaper Clipping Quote"])}</blockquote>` : ""}
-            ${f["Source Citation & Link"] ? `<div class="source-links"><strong>Source:</strong> ${linkify(f["Source Citation & Link"])}</div>` : ""}
+            ${f["Source Citation & Link"] ? `<div class="source-links"><strong>${escapeHtml(APP_META.sourceLabel)}:</strong> ${linkify(f["Source Citation & Link"])}</div>` : ""}
           </div>
         `;
       }).join("")
-    : `<p class="body-text" style="color:#625850;">No individual newspaper clipping rows linked yet.</p>`;
+    : `<p class="body-text" style="color:#625850;">${escapeHtml(APP_META.noFactsText)}</p>`;
 
   sidebar.innerHTML = `
-    <button type="button" id="backToAllBtn" style="margin-bottom:12px;background:#303631;border-color:#303631;font-size:0.78rem;">&larr; Back to All Landmarks</button>
+    <button type="button" id="backToAllBtn" style="margin-bottom:12px;background:#303631;border-color:#303631;font-size:0.78rem;">&larr; ${escapeHtml(APP_META.backLabel)}</button>
     <div><span class="badge" style="background:${getColor(marker["Category"])}">${escapeHtml(marker["Category"])}</span></div>
     <h2 class="card-title">${escapeHtml(marker["Marker Name"])}</h2>
     <div class="coords">${Number(marker["Latitude"]).toFixed(4)}, ${Number(marker["Longitude"]).toFixed(4)}</div>
     ${mainImg ? `<img class="hero-img" src="${escapeHtml(mainImg)}" alt="${escapeHtml(marker["Marker Name"])}" onerror="this.style.display='none'" />` : ""}
-    <div class="section-label">Namesake / Origin</div>
+    <div class="section-label">${escapeHtml(APP_META.namesakeLabel)}</div>
     <p class="body-text">${escapeHtml(marker["Namesake / Origin"] || "—")}</p>
-    <div class="section-label">Summary &amp; Highlights</div>
+    <div class="section-label">${escapeHtml(APP_META.summaryLabel)}</div>
     <p class="body-text">${escapeHtml(marker["Summary / Highlights"] || "—")}</p>
-    ${marker["Original Image Source URL"] ? `<div class="source-links" style="margin-bottom:10px;"><strong>Image Archive Link:</strong> ${linkify(marker["Original Image Source URL"])}</div>` : ""}
-    <div class="section-label">Archival Facts &amp; Newspaper Clippings (${relatedFacts.length})</div>
+    ${marker["Original Image Source URL"] ? `<div class="source-links" style="margin-bottom:10px;"><strong>${escapeHtml(APP_META.imageLinkLabel)}:</strong> ${linkify(marker["Original Image Source URL"])}</div>` : ""}
+    <div class="section-label">${escapeHtml(APP_META.factsSectionLabel)} (${relatedFacts.length})</div>
     ${factsHtml}
   `;
 
@@ -571,26 +646,78 @@ document.getElementById("resetBtn").addEventListener("click", () => {
 });
 
 async function loadCsvData() {
+  const { markersUrl, factsUrl, metaUrl, titleParam, subtitleParam } = getUrlParams();
+
+  if (titleParam) APP_META.title = titleParam;
+  if (subtitleParam) APP_META.subtitle = subtitleParam;
+  renderChromeText();
+
+  document.getElementById("sidebar").innerHTML = `
+    <div class="section-label" style="margin-top:0;">${escapeHtml(APP_META.loadingEyebrow)}</div>
+    <p class="body-text">${escapeHtml(APP_META.loadingText)}</p>
+    <div class="source-links">
+      <div><strong>markers:</strong> <code>${escapeHtml(markersUrl)}</code></div>
+      <div><strong>facts:</strong> <code>${escapeHtml(factsUrl)}</code></div>
+      ${metaUrl ? `<div><strong>meta:</strong> <code>${escapeHtml(metaUrl)}</code></div>` : ""}
+    </div>
+  `;
+
   try {
-    const [markersRes, factsRes] = await Promise.all([
-      fetch("markers.csv", { cache: "no-store" }),
-      fetch("facts.csv", { cache: "no-store" })
-    ]);
+    const requests = [
+      fetch(markersUrl, { cache: "no-store" }),
+      fetch(factsUrl, { cache: "no-store" })
+    ];
+    if (metaUrl) {
+      requests.push(fetch(metaUrl, { cache: "no-store" }));
+    }
+
+    const responses = await Promise.all(requests);
+    const [markersRes, factsRes, metaRes] = responses;
 
     if (!markersRes.ok || !factsRes.ok) {
       throw new Error(`HTTP error loading CSVs (markers: ${markersRes.status}, facts: ${factsRes.status})`);
     }
+    if (metaRes && !metaRes.ok) {
+      throw new Error(`HTTP error loading meta CSV (meta: ${metaRes.status})`);
+    }
 
-    const [markersText, factsText] = await Promise.all([
-      markersRes.text(),
-      factsRes.text()
-    ]);
+    const texts = await Promise.all(responses.map(r => r.text()));
+    const [markersText, factsText, metaText] = texts;
 
-    MARKERS_DATA = parseCsv(markersText);
-    FACTS_DATA = parseCsv(factsText);
+    const rawMarkers = parseCsv(markersText);
+    const rawFacts = parseCsv(factsText);
+
+    // Support optional _meta rows inside markers.csv or a dedicated ?meta= CSV
+    MARKERS_DATA = [];
+    rawMarkers.forEach(row => {
+      if ((row["Category"] || "").toLowerCase() === "_meta" || (row["Marker Name"] || "").toLowerCase() === "_meta") {
+        applyMetaRow({
+          Key: row["Key"] || row["Namesake / Origin"] || "",
+          Value: row["Value"] || row["Summary / Highlights"] || ""
+        });
+      } else {
+        MARKERS_DATA.push(row);
+      }
+    });
+
+    FACTS_DATA = rawFacts;
+
+    if (metaText) {
+      parseCsv(metaText).forEach(applyMetaRow);
+    }
+
+    if (!APP_META.subtitle) {
+      APP_META.subtitle = `${markersUrl} · ${factsUrl}`;
+    }
+    if (titleParam) APP_META.title = titleParam;
+    if (subtitleParam) APP_META.subtitle = subtitleParam;
+
+    renderChromeText();
 
     categories = [...new Set(MARKERS_DATA.map(m => m["Category"]).filter(Boolean))];
-    categorySelect.innerHTML = '<option value="ALL">All Categories</option>';
+    categories.forEach(cat => getColor(cat));
+
+    categorySelect.innerHTML = `<option value="ALL">${escapeHtml(APP_META.allCategoriesLabel)}</option>`;
     categories.forEach(cat => {
       const opt = document.createElement("option");
       opt.value = cat;
@@ -605,10 +732,10 @@ async function loadCsvData() {
     }
   } catch (err) {
     document.getElementById("sidebar").innerHTML = `
-      <div class="section-label" style="margin-top:0;">Data Load Error</div>
+      <div class="section-label" style="margin-top:0;">${escapeHtml(APP_META.errorEyebrow)}</div>
       <div class="status-banner">
-        <strong>Could not load <code>markers.csv</code> or <code>facts.csv</code>.</strong><br/>
-        Make sure both CSV files are in the same folder as <code>index.html</code> and served over HTTP/HTTPS (GitHub Pages, Netlify, or a local web server rather than <code>file://</code>).<br/><br/>
+        <strong>${escapeHtml(APP_META.errorHeading)}</strong><br/>
+        ${escapeHtml(APP_META.errorHelp)}<br/><br/>
         <span style="font-family:monospace;font-size:0.78rem;">${escapeHtml(err.message)}</span>
       </div>
     `;
