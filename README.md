@@ -110,4 +110,4 @@ Additional customizable UI text keys in `meta.csv`: `overviewEyebrow`, `overview
 
 ## Preview Screenshot
 
-[Eugene–Springfield Historic Map Preview](preview.png)
+![Eugene–Springfield Historic Map Preview](preview.png)
