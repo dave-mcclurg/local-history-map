@@ -23,6 +23,29 @@ Rather than running a heavy external headless CMS, this project uses a lightweig
 * **Propose a new landmark or clipping:** Open a GitHub **Issue** or submit a **Pull Request** updating `markers.csv` and/or `facts.csv` with the landmark name, coordinates, summary, and primary-source citation.
 * **Report a coordinate or text fix:** Open an **Issue** noting the `Marker Name`, the corrected value, and the supporting source.
 
+## Updating the Map Data (Google Sheets → CSV)
+
+The master `Eugene-Springfield Historic Map` Google Sheet has two tabs (`Markers` and `Facts`)[cite: 3]. Because Google Sheets exports one tab at a time to CSV, follow these steps whenever you add or edit landmarks or clippings:
+
+1. **Export `markers.csv`:**
+   * Open the `Eugene-Springfield Historic Map` Google Sheet and click the **`Markers`** tab at the bottom.
+   * Click **File → Download → Comma Separated Values (.csv)**.
+   * Rename the downloaded file to **`markers.csv`** (all lowercase).
+
+2. **Export `facts.csv`:**
+   * Click the **`Facts`** tab at the bottom of the same spreadsheet.
+   * Click **File → Download → Comma Separated Values (.csv)**.
+   * Rename the downloaded file to **`facts.csv`** (all lowercase).
+
+3. **Upload to GitHub (or Netlify):**
+   * In this repository's **`<> Code`** tab, click **Add file → Upload files**.
+   * Drag both `markers.csv` and `facts.csv` into the upload box (this automatically replaces the previous versions) and click **Commit changes**.
+   * GitHub Pages and Netlify will immediately serve the updated CSVs to `index.html`—no HTML edits required.
+
+### CSV Schema Rules
+* **Keep exact header names:** `index.html` matches columns by exact header name (such as `Marker Name`, `Category`, `Latitude`, `Longitude`, `Year / Date`, `Fact Title`, `Fact / Blurb`, `Newspaper Clipping Quote`, and `Source Citation & Link`). Avoid renaming column headers in the Google Sheet.
+* **Match `Marker Name` across tabs:** Every row in `facts.csv` links to its pin by matching the exact **`Marker Name`** string from `markers.csv`.
+  
 # Eugene–Springfield Historic Map
 
 **[Launch the Interactive Map](https://dave-mcclurg.github.io/local-history-map/)**
