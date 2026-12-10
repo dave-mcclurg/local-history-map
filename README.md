@@ -2,6 +2,11 @@
 
 An interactive, data-driven local history map built with **Leaflet.js** and plain CSV files (`meta.csv`, `markers.csv`, and `facts.csv`). Each map pin connects physical landmarks across the Eugene–Springfield area to namesake origins, historical milestones, archival photographs, and primary-source newspaper clippings from the University of Oregon's *Historic Oregon Newspapers* archive.
 
+## Interactive Map
+
+* **Live Web Map (GitHub Pages):** [Open Interactive Map](https://dave-mcclurg.github.io/local-history-map/)
+* **Local Server (after running `node server.js`):** [Open Local Map](http://127.0.0.1:3000/index.html)
+
 ---
 
 ## Repository Structure
@@ -100,3 +105,10 @@ Additional customizable UI text keys in `meta.csv`: `overviewEyebrow`, `overview
 2. **Export CSVs:** Download each tab via **File → Download → Comma Separated Values (.csv)** and save them in the repository root as lowercase `meta.csv`, `markers.csv`, and `facts.csv`.
 3. **Preview Locally:** Run `node server.js` and verify changes at `http://127.0.0.1:3000/index.html`.
 4. **Publish:** Commit and push updated CSVs to the `main` branch; GitHub Pages serves the updated data automatically.
+
+---
+
+## Preview Screenshot
+
+<!-- Save a screenshot (for example, `screenshot.png`) in the repository root and uncomment the line below: -->
+<!-- ![Eugene–Springfield Historic Map Preview](screenshot.png) -->
