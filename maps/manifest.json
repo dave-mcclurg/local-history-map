@@ -1,0 +1,17 @@
+[
+  {
+    "slug": "springfield",
+    "title": "Springfield",
+    "description": "Landmarks, hillside history, mills, and primary-source clippings across Springfield."
+  },
+  {
+    "slug": "eugene",
+    "title": "Eugene",
+    "description": "Buttes, parks, historic buildings, and campus landmarks across Eugene."
+  },
+  {
+    "slug": "lane-county-bridges",
+    "title": "Lane County Bridges",
+    "description": "Historic covered and truss bridges across Lane County rivers and creeks."
+  }
+]
