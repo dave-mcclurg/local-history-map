@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Local History Maps</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗺️</text></svg>" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root {
+    --bg: #f6f3ec;
+    --panel: #fffdf9;
+    --ink: #241f1c;
+    --muted: #625850;
+    --accent: #8b3a2b;
+    --border: #dfd6c7;
+    --quote-bg: #f3ece0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+    color: var(--ink);
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  header {
+    background: #232824;
+    color: #f6f3ec;
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 3px solid var(--accent);
+    z-index: 1000;
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .home-link {
+    color: #f6f3ec;
+    text-decoration: none;
+    font-family: sans-serif;
+    font-size: 0.82rem;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid #49504a;
+    background: #303631;
+  }
+  .home-link:hover { background: #3c433d; }
+  header h1 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-family: Georgia, serif;
+    letter-spacing: 0.3px;
+  }
+  header .subtitle {
+    font-size: 0.8rem;
+    color: #c8c1b4;
+    font-family: sans-serif;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-family: sans-serif;
+  }
+  select, input[type="text"], button {
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid #49504a;
+    background: #303631;
+    color: #f6f3ec;
+    font-size: 0.85rem;
+  }
+  input[type="text"]::placeholder { color: #a7b0a8; }
+  button {
+    cursor: pointer;
+    background: var(--accent);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  button:hover { filter: brightness(1.1); }
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    position: relative;
+  }
+  #map {
+    flex: 1;
+    height: 100%;
+    z-index: 1;
+    background: #e6dfd1;
+  }
+  #sidebar {
+    width: 440px;
+    max-width: 100vw;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 20px;
+    box-shadow: -4px 0 16px rgba(0,0,0,0.08);
+    z-index: 500;
+  }
+  .badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-family: sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #fff;
+    margin-bottom: 8px;
+  }
+  .card-title {
+    margin: 0 0 6px 0;
+    font-size: 1.45rem;
+    font-family: Georgia, serif;
+    color: #1c1917;
+  }
+  .coords {
+    font-family: monospace;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+  .hero-img {
+    width: 100%;
+    max-height: 240px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    margin-bottom: 14px;
+    background: #eae4d7;
+  }
+  .section-label {
+    font-family: sans-serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--accent);
+    margin: 14px 0 4px 0;
+  }
+  .body-text {
+    font-size: 0.93rem;
+    line-height: 1.55;
+    margin: 0 0 10px 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .fact-card {
+    background: #faf6ee;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-top: 12px;
+  }
+  .fact-year {
+    font-family: sans-serif;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .fact-heading {
+    font-family: Georgia, serif;
+    font-size: 1.02rem;
+    font-weight: 700;
+    margin: 2px 0 6px 0;
+  }
+  blockquote {
+    margin: 8px 0;
+    padding: 8px 12px;
+    background: var(--quote-bg);
+    border-left: 3px solid #9c8873;
+    font-style: italic;
+    font-size: 0.88rem;
+    line-height: 1.48;
+    color: #38302a;
+  }
+  .source-links {
+    font-family: sans-serif;
+    font-size: 0.78rem;
+    color: var(--muted);
+    word-break: break-word;
+    margin-top: 6px;
+  }
+  .source-links a {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .landmark-list {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0 0 0;
+  }
+  .landmark-list li {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    background: #fff;
+    transition: background 0.15s;
+  }
+  .landmark-list li:hover { background: #f5efe4; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    font-family: sans-serif;
+    font-size: 0.75rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .status-banner {
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #fff4f2;
+    border: 1px solid #e3b2aa;
+    color: #6e2317;
+    font-family: sans-serif;
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+  @media (max-width: 780px) {
+    .workspace { flex-direction: column; }
+    #map { height: 52%; }
+    #sidebar { width: 100%; height: 48%; border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-left">
+    <a class="home-link" href="index.html">&larr; All Maps</a>
+    <div>
+      <h1 id="pageTitle"></h1>
+      <div class="subtitle" id="pageSubtitle"></div>
+    </div>
+  </div>
+  <div class="controls">
+    <input type="text" id="searchBox" />
+    <select id="categoryFilter"></select>
+    <select id="basemapSelect"></select>
+    <button id="resetBtn" type="button"></button>
+  </div>
+</header>
+
+<div class="workspace">
+  <div id="map"></div>
+  <aside id="sidebar"></aside>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DEFAULT_PALETTE = [
+  "#8b3a2b",
+  "#2e6f40",
+  "#1f5f8b",
+  "#8a5a00",
+  "#6a3d7a",
+  "#b04a2f",
+  "#1b4d3e",
+  "#3d5a80",
+  "#6b705c"
+];
+
+let APP_META = {
+  title: "Local History Maps",
+  subtitle: "",
+  centerLat: "44.042",
+  centerLng: "-123.045",
+  zoom: "12",
+  overviewEyebrow: "Archive Explorer",
+  overviewHeading: "Select a Landmark",
+  overviewDescription: "Choose a pin on the map or from the list below to inspect its records.",
+  allCategoriesLabel: "All Categories",
+  searchPlaceholder: "Search...",
+  resetLabel: "All Pins",
+  backLabel: "Back to All",
+  namesakeLabel: "Namesake / Origin",
+  summaryLabel: "Summary & Highlights",
+  imageLinkLabel: "Image Source",
+  factsSectionLabel: "Linked Records",
+  noFactsText: "No linked records yet.",
+  sourceLabel: "Source",
+  singularRecordLabel: "record",
+  pluralRecordLabel: "records",
+  inspectHintLabel: "Click to inspect",
+  showingLabel: "Showing",
+  itemsLabel: "Landmarks",
+  loadingEyebrow: "Loading",
+  loadingText: "Fetching CSV data...",
+  errorEyebrow: "Data Load Error",
+  errorHeading: "Could not load CSV files.",
+  errorHelp: "Verify that maps/<map>/meta.csv, markers.csv, and facts.csv exist and are served over HTTP/HTTPS.",
+  basemaps: [
+    { id: "esri_topo", label: "Esri World Topo" },
+    { id: "esri_street", label: "Esri World Street" },
+    { id: "esri_imagery", label: "Esri Satellite" },
+    { id: "usgs_topo", label: "USGS US Topo" }
+  ]
+};
+
+let CATEGORY_COLORS = {};
+let MARKERS_DATA = [];
+let FACTS_DATA = [];
+let categories = [];
+let markerLayers = [];
+let activeMarkerName = null;
+
+function getMapName() {
+  const params = new URLSearchParams(window.location.search);
+  const raw = (params.get("map") || "springfield").trim().toLowerCase();
+  const cleaned = raw.replace(/[^a-z0-9_-]/g, "");
+  return cleaned || "springfield";
+}
+
+function getColor(cat) {
+  if (!cat) return "#4a5568";
+  if (!CATEGORY_COLORS[cat]) {
+    const idx = Object.keys(CATEGORY_COLORS).length % DEFAULT_PALETTE.length;
+    CATEGORY_COLORS[cat] = DEFAULT_PALETTE[idx];
+  }
+  return CATEGORY_COLORS[cat];
+}
+
+function escapeHtml(text) {
+  return String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function linkify(text) {
+  if (!text) return "";
+  const escaped = String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return escaped.replace(/(https?:\/\/[^\s;)]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+
+function getPrimaryImage(item) {
+  return (item["Drive Image URL"] || item["Image URL"] || "").trim() || "";
+}
+
+function parseCsv(csvText) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < csvText.length; i++) {
+    const ch = csvText[i];
+    const next = csvText[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        field += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(field);
+        field = "";
+      } else if (ch === "\r" && next === "\n") {
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = "";
+        i++;
+      } else if (ch === "\n" || ch === "\r") {
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = "";
+      } else {
+        field += ch;
+      }
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+
+  if (!rows.length) return [];
+  const headers = rows[0].map(h => h.replace(/^\uFEFF/, "").trim());
+  const records = [];
+
+  for (let r = 1; r < rows.length; r++) {
+    const values = rows[r];
+    if (values.length === 1 && values[0].trim() === "") continue;
+    const obj = {};
+    headers.forEach((header, idx) => {
+      obj[header] = (values[idx] || "").trim();
+    });
+    records.push(obj);
+  }
+  return records;
+}
+
+function applyMetaRow(row) {
+  const key = (row["Key"] || row["key"] || row["Setting"] || "").trim();
+  const val = (row["Value"] || row["value"] || "").trim();
+  if (!key || key === "markers" || key === "facts") return;
+  if (key.startsWith("color:")) {
+    const catName = key.slice("color:".length).trim();
+    if (catName && val) CATEGORY_COLORS[catName] = val;
+  } else if (Object.prototype.hasOwnProperty.call(APP_META, key)) {
+    APP_META[key] = val;
+  }
+}
+
+function renderChromeText() {
+  document.title = APP_META.title;
+  document.getElementById("pageTitle").textContent = APP_META.title;
+  document.getElementById("pageSubtitle").textContent = APP_META.subtitle;
+  document.getElementById("searchBox").placeholder = APP_META.searchPlaceholder;
+  document.getElementById("resetBtn").textContent = APP_META.resetLabel;
+
+  const basemapSelect = document.getElementById("basemapSelect");
+  const prevBase = basemapSelect.value || "esri_topo";
+  basemapSelect.innerHTML = "";
+  APP_META.basemaps.forEach(b => {
+    const opt = document.createElement("option");
+    opt.value = b.id;
+    opt.textContent = b.label;
+    basemapSelect.appendChild(opt);
+  });
+  basemapSelect.value = prevBase;
+}
+
+const map = L.map("map").setView([Number(APP_META.centerLat), Number(APP_META.centerLng)], Number(APP_META.zoom));
+
+const BASEMAPS = {
+  esri_topo: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19,
+    attribution: "Tiles &copy; Esri"
+  }),
+  esri_street: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19,
+    attribution: "Tiles &copy; Esri"
+  }),
+  esri_imagery: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19,
+    attribution: "Tiles &copy; Esri"
+  }),
+  usgs_topo: L.tileLayer("https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 16,
+    attribution: "Tiles &copy; USGS"
+  })
+};
+
+let currentBase = BASEMAPS.esri_topo.addTo(map);
+const basemapSelect = document.getElementById("basemapSelect");
+basemapSelect.addEventListener("change", () => {
+  if (currentBase) map.removeLayer(currentBase);
+  currentBase = BASEMAPS[basemapSelect.value] || BASEMAPS.esri_topo;
+  currentBase.addTo(map);
+});
+
+const categorySelect = document.getElementById("categoryFilter");
+
+function createPinIcon(color, isSelected) {
+  const size = isSelected ? 22 : 16;
+  return L.divIcon({
+    className: "custom-pin",
+    html: `<div style="
+      width:${size}px;
+      height:${size}px;
+      background:${color};
+      border:3px solid #fff;
+      border-radius:50%;
+      box-shadow:0 2px 6px rgba(0,0,0,0.45);
+    "></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2]
+  });
+}
+
+function renderOverview(filteredMarkers) {
+  activeMarkerName = null;
+  const sidebar = document.getElementById("sidebar");
+  const legendHtml = categories.map(cat =>
+    `<span class="legend-item"><span class="dot" style="background:${getColor(cat)}"></span>${escapeHtml(cat)}</span>`
+  ).join("");
+
+  const listHtml = filteredMarkers.map(m => {
+    const markerName = m["Marker Name"] || "";
+    const count = FACTS_DATA.filter(f => f["Marker Name"] === markerName).length;
+    const unit = count === 1 ? APP_META.singularRecordLabel : APP_META.pluralRecordLabel;
+    return `<li data-marker-name="${escapeHtml(markerName)}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <strong style="font-family:Georgia,serif;font-size:1rem;">${escapeHtml(markerName)}</strong>
+        <span style="font-family:sans-serif;font-size:0.72rem;color:#fff;background:${getColor(m["Category"])};padding:2px 8px;border-radius:999px;">${escapeHtml(m["Category"])}</span>
+      </div>
+      <div style="font-family:sans-serif;font-size:0.8rem;color:#625850;margin-top:4px;">
+        ${count} ${escapeHtml(unit)} · ${escapeHtml(APP_META.inspectHintLabel)}
+      </div>
+    </li>`;
+  }).join("");
+
+  sidebar.innerHTML = `
+    <div class="section-label" style="margin-top:0;">${escapeHtml(APP_META.overviewEyebrow)}</div>
+    <h2 class="card-title">${escapeHtml(APP_META.overviewHeading)}</h2>
+    <p class="body-text">${escapeHtml(APP_META.overviewDescription)}</p>
+    <div class="legend">${legendHtml}</div>
+    <div class="section-label">${escapeHtml(APP_META.showingLabel)} ${filteredMarkers.length} ${escapeHtml(APP_META.itemsLabel)}</div>
+    <ul class="landmark-list">${listHtml}</ul>
+  `;
+
+  sidebar.querySelectorAll(".landmark-list li[data-marker-name]").forEach(li => {
+    li.addEventListener("click", () => {
+      selectLandmarkByName(li.getAttribute("data-marker-name"));
+    });
+  });
+}
+
+function renderDetail(marker) {
+  activeMarkerName = marker["Marker Name"];
+  const sidebar = document.getElementById("sidebar");
+  const relatedFacts = FACTS_DATA.filter(f => f["Marker Name"] === marker["Marker Name"]);
+  const mainImg = getPrimaryImage(marker);
+
+  const factsHtml = relatedFacts.length
+    ? relatedFacts.map(f => {
+        const factImg = getPrimaryImage(f);
+        return `
+          <div class="fact-card">
+            <div class="fact-year">${escapeHtml(f["Year / Date"] || "")}</div>
+            <div class="fact-heading">${escapeHtml(f["Fact Title"] || "")}</div>
+            ${factImg && factImg !== mainImg ? `<img class="hero-img" style="max-height:180px;margin-top:8px;" src="${escapeHtml(factImg)}" alt="${escapeHtml(f["Fact Title"])}" onerror="this.style.display='none'" />` : ""}
+            <p class="body-text" style="margin-bottom:6px;">${escapeHtml(f["Fact / Blurb"] || "")}</p>
+            ${f["Newspaper Clipping Quote"] ? `<blockquote>${escapeHtml(f["Newspaper Clipping Quote"])}</blockquote>` : ""}
+            ${f["Source Citation & Link"] ? `<div class="source-links"><strong>${escapeHtml(APP_META.sourceLabel)}:</strong> ${linkify(f["Source Citation & Link"])}</div>` : ""}
+          </div>
+        `;
+      }).join("")
+    : `<p class="body-text" style="color:#625850;">${escapeHtml(APP_META.noFactsText)}</p>`;
+
+  sidebar.innerHTML = `
+    <button type="button" id="backToAllBtn" style="margin-bottom:12px;background:#303631;border-color:#303631;font-size:0.78rem;">&larr; ${escapeHtml(APP_META.backLabel)}</button>
+    <div><span class="badge" style="background:${getColor(marker["Category"])}">${escapeHtml(marker["Category"])}</span></div>
+    <h2 class="card-title">${escapeHtml(marker["Marker Name"])}</h2>
+    <div class="coords">${Number(marker["Latitude"]).toFixed(4)}, ${Number(marker["Longitude"]).toFixed(4)}</div>
+    ${mainImg ? `<img class="hero-img" src="${escapeHtml(mainImg)}" alt="${escapeHtml(marker["Marker Name"])}" onerror="this.style.display='none'" />` : ""}
+    <div class="section-label">${escapeHtml(APP_META.namesakeLabel)}</div>
+    <p class="body-text">${escapeHtml(marker["Namesake / Origin"] || "—")}</p>
+    <div class="section-label">${escapeHtml(APP_META.summaryLabel)}</div>
+    <p class="body-text">${escapeHtml(marker["Summary / Highlights"] || "—")}</p>
+    ${marker["Original Image Source URL"] ? `<div class="source-links" style="margin-bottom:10px;"><strong>${escapeHtml(APP_META.imageLinkLabel)}:</strong> ${linkify(marker["Original Image Source URL"])}</div>` : ""}
+    <div class="section-label">${escapeHtml(APP_META.factsSectionLabel)} (${relatedFacts.length})</div>
+    ${factsHtml}
+  `;
+
+  document.getElementById("backToAllBtn").addEventListener("click", resetView);
+}
+
+function selectLandmarkByName(name) {
+  const found = markerLayers.find(item => item.data["Marker Name"] === name);
+  if (found) {
+    map.setView([Number(found.data["Latitude"]), Number(found.data["Longitude"])], 14, { animate: true });
+    renderDetail(found.data);
+    updatePinStyles();
+  }
+}
+
+function updatePinStyles() {
+  markerLayers.forEach(item => {
+    const isSelected = item.data["Marker Name"] === activeMarkerName;
+    item.layer.setIcon(createPinIcon(getColor(item.data["Category"]), isSelected));
+  });
+}
+
+function applyFilters() {
+  const cat = categorySelect.value;
+  const q = document.getElementById("searchBox").value.trim().toLowerCase();
+
+  markerLayers.forEach(item => map.removeLayer(item.layer));
+  markerLayers = [];
+
+  const filtered = MARKERS_DATA.filter(m => {
+    const matchesCat = (cat === "ALL" || m["Category"] === cat);
+    if (!matchesCat) return false;
+    if (!q) return true;
+    const relatedFactsText = FACTS_DATA
+      .filter(f => f["Marker Name"] === m["Marker Name"])
+      .map(f => Object.values(f).join(" "))
+      .join(" ");
+    const haystack = (Object.values(m).join(" ") + " " + relatedFactsText).toLowerCase();
+    return haystack.includes(q);
+  });
+
+  filtered.forEach(m => {
+    const lat = parseFloat(m["Latitude"]);
+    const lng = parseFloat(m["Longitude"]);
+    if (isNaN(lat) || isNaN(lng)) return;
+
+    const layer = L.marker([lat, lng], {
+      icon: createPinIcon(getColor(m["Category"]), m["Marker Name"] === activeMarkerName)
+    }).addTo(map);
+
+    layer.bindTooltip(m["Marker Name"], { direction: "top", offset: [0, -8] });
+    layer.on("click", () => {
+      renderDetail(m);
+      updatePinStyles();
+    });
+    markerLayers.push({ data: m, layer });
+  });
+
+  if (!activeMarkerName || !filtered.some(m => m["Marker Name"] === activeMarkerName)) {
+    renderOverview(filtered);
+  }
+}
+
+function resetView() {
+  activeMarkerName = null;
+  updatePinStyles();
+  if (markerLayers.length) {
+    const group = L.featureGroup(markerLayers.map(i => i.layer));
+    map.fitBounds(group.getBounds().pad(0.15));
+  }
+  applyFilters();
+}
+
+categorySelect.addEventListener("change", applyFilters);
+document.getElementById("searchBox").addEventListener("input", applyFilters);
+document.getElementById("resetBtn").addEventListener("click", () => {
+  categorySelect.value = "ALL";
+  document.getElementById("searchBox").value = "";
+  resetView();
+});
+
+async function loadMapData() {
+  const mapName = getMapName();
+  const baseDir = `maps/${mapName}`;
+  const metaUrl = `${baseDir}/meta.csv`;
+  const markersUrl = `${baseDir}/markers.csv`;
+  const factsUrl = `${baseDir}/facts.csv`;
+
+  renderChromeText();
+
+  document.getElementById("sidebar").innerHTML = `
+    <div class="section-label" style="margin-top:0;">${escapeHtml(APP_META.loadingEyebrow)}</div>
+    <p class="body-text">${escapeHtml(APP_META.loadingText)}</p>
+    <div class="source-links">
+      <div><strong>map:</strong> <code>${escapeHtml(mapName)}</code></div>
+    </div>
+  `;
+
+  try {
+    const metaRes = await fetch(metaUrl, { cache: "no-store" });
+    if (!metaRes.ok) {
+      throw new Error(`HTTP error loading meta CSV (${metaUrl}: ${metaRes.status})`);
+    }
+    const metaText = await metaRes.text();
+    parseCsv(metaText).forEach(applyMetaRow);
+
+    const lat = parseFloat(APP_META.centerLat);
+    const lng = parseFloat(APP_META.centerLng);
+    const zoom = parseInt(APP_META.zoom, 10);
+    if (!isNaN(lat) && !isNaN(lng) && !isNaN(zoom)) {
+      map.setView([lat, lng], zoom);
+    }
+
+    if (!APP_META.subtitle) {
+      APP_META.subtitle = `${baseDir}/`;
+    }
+    renderChromeText();
+
+    const [markersRes, factsRes] = await Promise.all([
+      fetch(markersUrl, { cache: "no-store" }),
+      fetch(factsUrl, { cache: "no-store" })
+    ]);
+
+    if (!markersRes.ok || !factsRes.ok) {
+      throw new Error(`HTTP error loading CSVs (${markersUrl}: ${markersRes.status}, ${factsUrl}: ${factsRes.status})`);
+    }
+
+    const [markersText, factsText] = await Promise.all([
+      markersRes.text(),
+      factsRes.text()
+    ]);
+
+    MARKERS_DATA = parseCsv(markersText);
+    FACTS_DATA = parseCsv(factsText);
+
+    categories = [...new Set(MARKERS_DATA.map(m => m["Category"]).filter(Boolean))];
+    categories.forEach(cat => getColor(cat));
+
+    categorySelect.innerHTML = `<option value="ALL">${escapeHtml(APP_META.allCategoriesLabel)}</option>`;
+    categories.forEach(cat => {
+      const opt = document.createElement("option");
+      opt.value = cat;
+      opt.textContent = cat;
+      categorySelect.appendChild(opt);
+    });
+
+    applyFilters();
+    if (markerLayers.length) {
+      const group = L.featureGroup(markerLayers.map(i => i.layer));
+      map.fitBounds(group.getBounds().pad(0.15));
+    }
+  } catch (err) {
+    document.getElementById("sidebar").innerHTML = `
+      <div class="section-label" style="margin-top:0;">${escapeHtml(APP_META.errorEyebrow)}</div>
+      <div class="status-banner">
+        <strong>${escapeHtml(APP_META.errorHeading)}</strong><br/>
+        ${escapeHtml(APP_META.errorHelp)}<br/><br/>
+        <span style="font-family:monospace;font-size:0.78rem;">${escapeHtml(err.message)}</span>
+      </div>
+    `;
+  }
+}
+
+loadMapData();
+</script>
+</body>
+</html>
