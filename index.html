@@ -269,8 +269,13 @@ const DEFAULT_PALETTE = [
 ];
 
 let APP_META = {
+  markers: "markers.csv",
+  facts: "facts.csv",
   title: "Interactive Historic Map",
   subtitle: "",
+  centerLat: "44.042",
+  centerLng: "-123.045",
+  zoom: "12",
   overviewEyebrow: "Archive Explorer",
   overviewHeading: "Select a Landmark",
   overviewDescription: "Choose a pin on the map or from the list below to inspect its records.",
@@ -293,7 +298,7 @@ let APP_META = {
   loadingText: "Fetching CSV data...",
   errorEyebrow: "Data Load Error",
   errorHeading: "Could not load CSV files.",
-  errorHelp: "Verify the file paths or URLs passed via ?markers=...&facts=... and ensure they are accessible over HTTP/HTTPS.",
+  errorHelp: "Verify that your meta, markers, and facts CSV files exist and are served over HTTP/HTTPS.",
   basemaps: [
     { id: "esri_topo", label: "Esri World Topo" },
     { id: "esri_street", label: "Esri World Street" },
@@ -309,15 +314,9 @@ let categories = [];
 let markerLayers = [];
 let activeMarkerName = null;
 
-function getUrlParams() {
+function getMetaUrl() {
   const params = new URLSearchParams(window.location.search);
-  return {
-    markersUrl: params.get("markers") || "markers.csv",
-    factsUrl: params.get("facts") || "facts.csv",
-    metaUrl: params.get("meta") || "",
-    titleParam: params.get("title") || "",
-    subtitleParam: params.get("subtitle") || ""
-  };
+  return params.get("meta") || "meta.csv";
 }
 
 function getColor(cat) {
@@ -444,7 +443,7 @@ function renderChromeText() {
   basemapSelect.value = prevBase;
 }
 
-const map = L.map("map").setView([44.042, -123.045], 12);
+const map = L.map("map").setView([Number(APP_META.centerLat), Number(APP_META.centerLng)], Number(APP_META.zoom));
 
 const BASEMAPS = {
   esri_topo: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {
@@ -645,74 +644,54 @@ document.getElementById("resetBtn").addEventListener("click", () => {
   resetView();
 });
 
-async function loadCsvData() {
-  const { markersUrl, factsUrl, metaUrl, titleParam, subtitleParam } = getUrlParams();
-
-  if (titleParam) APP_META.title = titleParam;
-  if (subtitleParam) APP_META.subtitle = subtitleParam;
+async function loadMapData() {
+  const metaUrl = getMetaUrl();
   renderChromeText();
 
   document.getElementById("sidebar").innerHTML = `
     <div class="section-label" style="margin-top:0;">${escapeHtml(APP_META.loadingEyebrow)}</div>
     <p class="body-text">${escapeHtml(APP_META.loadingText)}</p>
     <div class="source-links">
-      <div><strong>markers:</strong> <code>${escapeHtml(markersUrl)}</code></div>
-      <div><strong>facts:</strong> <code>${escapeHtml(factsUrl)}</code></div>
-      ${metaUrl ? `<div><strong>meta:</strong> <code>${escapeHtml(metaUrl)}</code></div>` : ""}
+      <div><strong>meta:</strong> <code>${escapeHtml(metaUrl)}</code></div>
     </div>
   `;
 
   try {
-    const requests = [
-      fetch(markersUrl, { cache: "no-store" }),
-      fetch(factsUrl, { cache: "no-store" })
-    ];
-    if (metaUrl) {
-      requests.push(fetch(metaUrl, { cache: "no-store" }));
+    const metaRes = await fetch(metaUrl, { cache: "no-store" });
+    if (!metaRes.ok) {
+      throw new Error(`HTTP error loading meta CSV (${metaUrl}: ${metaRes.status})`);
     }
+    const metaText = await metaRes.text();
+    parseCsv(metaText).forEach(applyMetaRow);
 
-    const responses = await Promise.all(requests);
-    const [markersRes, factsRes, metaRes] = responses;
-
-    if (!markersRes.ok || !factsRes.ok) {
-      throw new Error(`HTTP error loading CSVs (markers: ${markersRes.status}, facts: ${factsRes.status})`);
-    }
-    if (metaRes && !metaRes.ok) {
-      throw new Error(`HTTP error loading meta CSV (meta: ${metaRes.status})`);
-    }
-
-    const texts = await Promise.all(responses.map(r => r.text()));
-    const [markersText, factsText, metaText] = texts;
-
-    const rawMarkers = parseCsv(markersText);
-    const rawFacts = parseCsv(factsText);
-
-    // Support optional _meta rows inside markers.csv or a dedicated ?meta= CSV
-    MARKERS_DATA = [];
-    rawMarkers.forEach(row => {
-      if ((row["Category"] || "").toLowerCase() === "_meta" || (row["Marker Name"] || "").toLowerCase() === "_meta") {
-        applyMetaRow({
-          Key: row["Key"] || row["Namesake / Origin"] || "",
-          Value: row["Value"] || row["Summary / Highlights"] || ""
-        });
-      } else {
-        MARKERS_DATA.push(row);
-      }
-    });
-
-    FACTS_DATA = rawFacts;
-
-    if (metaText) {
-      parseCsv(metaText).forEach(applyMetaRow);
+    const lat = parseFloat(APP_META.centerLat);
+    const lng = parseFloat(APP_META.centerLng);
+    const zoom = parseInt(APP_META.zoom, 10);
+    if (!isNaN(lat) && !isNaN(lng) && !isNaN(zoom)) {
+      map.setView([lat, lng], zoom);
     }
 
     if (!APP_META.subtitle) {
-      APP_META.subtitle = `${markersUrl} · ${factsUrl}`;
+      APP_META.subtitle = `${APP_META.markers} · ${APP_META.facts}`;
     }
-    if (titleParam) APP_META.title = titleParam;
-    if (subtitleParam) APP_META.subtitle = subtitleParam;
-
     renderChromeText();
+
+    const [markersRes, factsRes] = await Promise.all([
+      fetch(APP_META.markers, { cache: "no-store" }),
+      fetch(APP_META.facts, { cache: "no-store" })
+    ]);
+
+    if (!markersRes.ok || !factsRes.ok) {
+      throw new Error(`HTTP error loading CSVs (${APP_META.markers}: ${markersRes.status}, ${APP_META.facts}: ${factsRes.status})`);
+    }
+
+    const [markersText, factsText] = await Promise.all([
+      markersRes.text(),
+      factsRes.text()
+    ]);
+
+    MARKERS_DATA = parseCsv(markersText);
+    FACTS_DATA = parseCsv(factsText);
 
     categories = [...new Set(MARKERS_DATA.map(m => m["Category"]).filter(Boolean))];
     categories.forEach(cat => getColor(cat));
@@ -742,7 +721,7 @@ async function loadCsvData() {
   }
 }
 
-loadCsvData();
+loadMapData();
 </script>
 </body>
 </html>
