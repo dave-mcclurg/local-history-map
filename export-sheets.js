@@ -5,7 +5,8 @@ const path = require("path");
 const SHEETS = {
   springfield: "1Of-K-vXNPOTEGZN99jmQAOwOScXZ6Ur3UXA7-vTEoYg",
   eugene: "1wHdEMzlney1T39f-IiQh8xDaAPaOsBcZL1d0uBwc9EI",
-  "lane-county-bridges": "1om1OUqRR3mPjYt1qohOdkoR8zkkvHmkYVHaOPhReDU0"
+  "lane-county-bridges": "1om1OUqRR3mPjYt1qohOdkoR8zkkvHmkYVHaOPhReDU0",
+  washburne: "1vo1Jad6EvxoeYyPVgjvI28hq4WgKQAJ9Ge66F_ZwFts"
 };
 
 const TABS = [
