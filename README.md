@@ -110,5 +110,4 @@ Additional customizable UI text keys in `meta.csv`: `overviewEyebrow`, `overview
 
 ## Preview Screenshot
 
-<!-- Save a screenshot (for example, `screenshot.png`) in the repository root and uncomment the line below: -->
-<!-- ![Eugene–Springfield Historic Map Preview](screenshot.png) -->
+[Eugene–Springfield Historic Map Preview](preview.png)
