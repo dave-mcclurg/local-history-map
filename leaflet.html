@@ -120,14 +120,59 @@
     color: var(--muted);
     margin-bottom: 14px;
   }
-  .hero-img {
+  .photo-figure {
+    margin: 0 0 14px 0;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #f5efe4;
+    overflow: hidden;
+  }
+  .photo-figure.fact-figure {
+    margin: 8px 0 10px 0;
+  }
+  .photo-figure img {
+    display: block;
     width: 100%;
     max-height: 240px;
     object-fit: cover;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    margin-bottom: 14px;
     background: #eae4d7;
+  }
+  .photo-figure.fact-figure img {
+    max-height: 190px;
+  }
+  .photo-caption {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 7px 10px;
+    border-top: 1px solid var(--border);
+    background: #f7f2e7;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 0.74rem;
+    line-height: 1.4;
+    color: var(--muted);
+    word-break: break-word;
+  }
+  .photo-caption-tag {
+    flex-shrink: 0;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--accent);
+    background: rgba(139, 58, 43, 0.1);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .photo-caption a,
+  .source-links a {
+    color: var(--accent);
+    text-decoration: underline;
+    font-weight: 500;
+  }
+  .photo-caption a:hover,
+  .source-links a:hover {
+    filter: brightness(0.85);
   }
   .section-label {
     font-family: sans-serif;
@@ -175,15 +220,14 @@
     color: #38302a;
   }
   .source-links {
-    font-family: sans-serif;
-    font-size: 0.78rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 0.77rem;
+    line-height: 1.42;
     color: var(--muted);
     word-break: break-word;
-    margin-top: 6px;
-  }
-  .source-links a {
-    color: var(--accent);
-    text-decoration: underline;
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px dashed var(--border);
   }
   .landmark-list {
     list-style: none;
@@ -285,10 +329,11 @@ let APP_META = {
   backLabel: "Back to All",
   namesakeLabel: "Namesake / Origin",
   summaryLabel: "Summary & Highlights",
-  imageLinkLabel: "Image Source",
+  imageLinkLabel: "Photo Source",
+  viewSourceLinkText: "View archive source ↗",
   factsSectionLabel: "Linked Records",
   noFactsText: "No linked records yet.",
-  sourceLabel: "Source",
+  sourceLabel: "Historical Source",
   singularRecordLabel: "record",
   pluralRecordLabel: "records",
   inspectHintLabel: "Click to inspect",
@@ -335,6 +380,10 @@ function getPrimaryImage(item, slug = currentMapSlug) {
   return resolveImageUrl(raw, slug);
 }
 
+function getImageSourceText(item) {
+  return (item["Original Image Source URL"] || item["Image Citation"] || "").trim();
+}
+
 function getColor(cat) {
   if (!cat) return "#4a5568";
   if (!CATEGORY_COLORS[cat]) {
@@ -352,13 +401,44 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
-function linkify(text) {
-  if (!text) return "";
-  const escaped = String(text)
+function formatCitationText(text, pureUrlLabel = "") {
+  const raw = String(text || "").trim();
+  if (!raw) return "";
+  if (pureUrlLabel && /^https?:\/\/\S+$/i.test(raw)) {
+    return `<a href="${escapeHtml(raw)}" target="_blank" rel="noopener noreferrer">${escapeHtml(pureUrlLabel)}</a>`;
+  }
+  const escaped = raw
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
   return escaped.replace(/(https?:\/\/[^\s;)]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+
+function renderPhotoFigure(imgSrc, altText, sourceText, isFact = false) {
+  const figClass = isFact ? "photo-figure fact-figure" : "photo-figure";
+  const formattedCredit = formatCitationText(sourceText, APP_META.viewSourceLinkText);
+  const captionHtml = formattedCredit
+    ? `<figcaption class="photo-caption"><span class="photo-caption-tag">${escapeHtml(APP_META.imageLinkLabel)}</span><span>${formattedCredit}</span></figcaption>`
+    : "";
+
+  if (imgSrc) {
+    return `
+      <figure class="${figClass}">
+        <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(altText)}" onerror="this.style.display='none'" />
+        ${captionHtml}
+      </figure>
+    `;
+  }
+
+  if (formattedCredit) {
+    return `
+      <div class="source-links" style="margin-bottom:10px;">
+        <strong>${escapeHtml(APP_META.imageLinkLabel)}:</strong> ${formattedCredit}
+      </div>
+    `;
+  }
+
+  return "";
 }
 
 function parseCsv(csvText) {
@@ -386,13 +466,15 @@ function parseCsv(csvText) {
       } else if (ch === ",") {
         row.push(field);
         field = "";
-      } else if (ch === "\r" && next === "\n") {
+      } else if (ch === "" && next === "
+") {
         row.push(field);
         rows.push(row);
         row = [];
         field = "";
         i++;
-      } else if (ch === "\n" || ch === "\r") {
+      } else if (ch === "
+" || ch === "") {
         row.push(field);
         rows.push(row);
         row = [];
@@ -409,7 +491,7 @@ function parseCsv(csvText) {
   }
 
   if (!rows.length) return [];
-  const headers = rows[0].map(h => h.replace(/^\uFEFF/, "").trim());
+  const headers = rows[0].map(h => h.replace(/^﻿/, "").trim());
   const records = [];
 
   for (let r = 1; r < rows.length; r++) {
@@ -546,18 +628,27 @@ function renderDetail(marker) {
   const sidebar = document.getElementById("sidebar");
   const relatedFacts = FACTS_DATA.filter(f => f["Marker Name"] === marker["Marker Name"]);
   const mainImg = getPrimaryImage(marker, currentMapSlug);
+  const mainImgSource = getImageSourceText(marker);
 
   const factsHtml = relatedFacts.length
     ? relatedFacts.map(f => {
         const factImg = getPrimaryImage(f, currentMapSlug);
+        const factImgSource = getImageSourceText(f);
+        const showFactImg = factImg && factImg !== mainImg;
+        const factFigureHtml = showFactImg
+          ? renderPhotoFigure(factImg, f["Fact Title"] || marker["Marker Name"], factImgSource, true)
+          : (factImgSource && factImgSource !== mainImgSource
+              ? `<div class="source-links" style="margin-top:6px;"><strong>${escapeHtml(APP_META.imageLinkLabel)}:</strong> ${formatCitationText(factImgSource, APP_META.viewSourceLinkText)}</div>`
+              : "");
+
         return `
           <div class="fact-card">
             <div class="fact-year">${escapeHtml(f["Year / Date"] || "")}</div>
             <div class="fact-heading">${escapeHtml(f["Fact Title"] || "")}</div>
-            ${factImg && factImg !== mainImg ? `<img class="hero-img" style="max-height:180px;margin-top:8px;" src="${escapeHtml(factImg)}" alt="${escapeHtml(f["Fact Title"])}" onerror="this.style.display='none'" />` : ""}
+            ${factFigureHtml}
             <p class="body-text" style="margin-bottom:6px;">${escapeHtml(f["Fact / Blurb"] || "")}</p>
             ${f["Newspaper Clipping Quote"] ? `<blockquote>${escapeHtml(f["Newspaper Clipping Quote"])}</blockquote>` : ""}
-            ${f["Source Citation & Link"] ? `<div class="source-links"><strong>${escapeHtml(APP_META.sourceLabel)}:</strong> ${linkify(f["Source Citation & Link"])}</div>` : ""}
+            ${f["Source Citation & Link"] ? `<div class="source-links"><strong>${escapeHtml(APP_META.sourceLabel)}:</strong> ${formatCitationText(f["Source Citation & Link"])}</div>` : ""}
           </div>
         `;
       }).join("")
@@ -568,12 +659,11 @@ function renderDetail(marker) {
     <div><span class="badge" style="background:${getColor(marker["Category"])}">${escapeHtml(marker["Category"])}</span></div>
     <h2 class="card-title">${escapeHtml(marker["Marker Name"])}</h2>
     <div class="coords">${Number(marker["Latitude"]).toFixed(4)}, ${Number(marker["Longitude"]).toFixed(4)}</div>
-    ${mainImg ? `<img class="hero-img" src="${escapeHtml(mainImg)}" alt="${escapeHtml(marker["Marker Name"])}" onerror="this.style.display='none'" />` : ""}
+    ${renderPhotoFigure(mainImg, marker["Marker Name"], mainImgSource, false)}
     <div class="section-label">${escapeHtml(APP_META.namesakeLabel)}</div>
     <p class="body-text">${escapeHtml(marker["Namesake / Origin"] || "—")}</p>
     <div class="section-label">${escapeHtml(APP_META.summaryLabel)}</div>
     <p class="body-text">${escapeHtml(marker["Summary / Highlights"] || "—")}</p>
-    ${marker["Original Image Source URL"] ? `<div class="source-links" style="margin-bottom:10px;"><strong>${escapeHtml(APP_META.imageLinkLabel)}:</strong> ${linkify(marker["Original Image Source URL"])}</div>` : ""}
     <div class="section-label">${escapeHtml(APP_META.factsSectionLabel)} (${relatedFacts.length})</div>
     ${factsHtml}
   `;
