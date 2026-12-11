@@ -2,26 +2,31 @@
   {
     "slug": "springfield",
     "title": "Springfield",
-    "description": "Landmarks, hillside history, mills, and primary-source clippings across Springfield."
+    "description": "Landmarks, hillside history, mills, and primary-source clippings across Springfield.",
+    "sheetUrl": "https://docs.google.com/spreadsheets/d/1Of-K-vXNPOTEGZN99jmQAOwOScXZ6Ur3UXA7-vTEoYg/edit"
   },
   {
     "slug": "springfield-parks",
     "title": "Springfield Parks",
-    "description": "Parks, natural areas, trails, and facilities managed by Willamalane Park and Recreation District across Springfield."
+    "description": "Parks, natural areas, trails, and facilities managed by Willamalane Park and Recreation District across Springfield.",
+    "sheetUrl": "https://docs.google.com/spreadsheets/d/1Yxq0G_7xPi7O6FnnaDTj0d0d2gW9_ZBIuwg87eFUjZI/edit"
   },
   {
     "slug": "eugene",
     "title": "Eugene",
-    "description": "Buttes, parks, historic buildings, and campus landmarks across Eugene."
+    "description": "Buttes, parks, historic buildings, and campus landmarks across Eugene.",
+    "sheetUrl": "https://docs.google.com/spreadsheets/d/1wHdEMzlney1T39f-IiQh8xDaAPaOsBcZL1d0uBwc9EI/edit"
   },
   {
     "slug": "lane-county-bridges",
     "title": "Lane County Bridges",
-    "description": "Historic covered and truss bridges across Lane County rivers and creeks."
+    "description": "Historic covered and truss bridges across Lane County rivers and creeks.",
+    "sheetUrl": "https://docs.google.com/spreadsheets/d/1om1OUqRR3mPjYt1qohOdkoR8zkkvHmkYVHaOPhReDU0/edit"
   },
   {
     "slug": "washburne",
     "title": "Washburne Historic District",
-    "description": "Historic homes, early Springfield families, and neighborhood landmarks across the Washburne Historic District."
+    "description": "Historic homes, early Springfield families, and neighborhood landmarks across the Washburne Historic District.",
+    "sheetUrl": "https://docs.google.com/spreadsheets/d/1vo1Jad6EvxoeYyPVgjvI28hq4WgKQAJ9Ge66F_ZwFts/edit"
   }
 ]

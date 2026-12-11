@@ -2,13 +2,6 @@ const fs = require("fs");
 const path = require("path");
 
 const MANIFEST_PATH = path.join(__dirname, "maps", "manifest.json");
-const FALLBACK_SHEETS = {
-  springfield: "1Of-K-vXNPOTEGZN99jmQAOwOScXZ6Ur3UXA7-vTEoYg",
-  "springfield-parks": "1DbU5ohlGZENGnraltIuCRqcn60-3_woMOYhAFfETTyQ",
-  eugene: "1wHdEMzlney1T39f-IiQh8xDaAPaOsBcZL1d0uBwc9EI",
-  "lane-county-bridges": "1om1OUqRR3mPjYt1qohOdkoR8zkkvHmkYVHaOPhReDU0",
-  washburne: "1vo1Jad6EvxoeYyPVgjvI28hq4WgKQAJ9Ge66F_ZwFts"
-};
 
 const TABS = [
   { sheetName: "Meta", fileName: "meta.csv" },
@@ -44,10 +37,10 @@ function loadTargetsFromManifest() {
     if (!slug) {
       throw new Error(`Manifest entry at index ${idx} is missing a "slug".`);
     }
-    const sheetId = extractSheetId(entry) || FALLBACK_SHEETS[slug] || "";
+    const sheetId = extractSheetId(entry);
     if (!sheetId) {
       throw new Error(
-        `No Google Spreadsheet ID found for "${slug}" in maps/manifest.json or FALLBACK_SHEETS.`
+        `Missing spreadsheet ID or URL for "${slug}" in maps/manifest.json. Add "sheetId" or "sheetUrl" to its manifest entry.`
       );
     }
     return { slug, sheetId };
