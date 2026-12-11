@@ -5,6 +5,11 @@
     "description": "Landmarks, hillside history, mills, and primary-source clippings across Springfield."
   },
   {
+    "slug": "springfield-parks",
+    "title": "Springfield Parks",
+    "description": "Parks, natural areas, trails, and facilities managed by Willamalane Park and Recreation District across Springfield."
+  },
+  {
     "slug": "eugene",
     "title": "Eugene",
     "description": "Buttes, parks, historic buildings, and campus landmarks across Eugene."
