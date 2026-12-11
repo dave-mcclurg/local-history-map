@@ -466,15 +466,13 @@ function parseCsv(csvText) {
       } else if (ch === ",") {
         row.push(field);
         field = "";
-      } else if (ch === "" && next === "
-") {
+      } else if (ch === "\r" && next === "\n") {
         row.push(field);
         rows.push(row);
         row = [];
         field = "";
         i++;
-      } else if (ch === "
-" || ch === "") {
+      } else if (ch === "\n" || ch === "\r") {
         row.push(field);
         rows.push(row);
         row = [];
@@ -491,7 +489,7 @@ function parseCsv(csvText) {
   }
 
   if (!rows.length) return [];
-  const headers = rows[0].map(h => h.replace(/^﻿/, "").trim());
+  const headers = rows[0].map(h => h.replace(/^\uFEFF/, "").trim());
   const records = [];
 
   for (let r = 1; r < rows.length; r++) {
