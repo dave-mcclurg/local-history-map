@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Local History Maps</title>
+<title>Interactive Historic Map</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗺️</text></svg>" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
@@ -39,23 +39,6 @@
     border-bottom: 3px solid var(--accent);
     z-index: 1000;
   }
-  .header-left {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    flex-wrap: wrap;
-  }
-  .home-link {
-    color: #f6f3ec;
-    text-decoration: none;
-    font-family: sans-serif;
-    font-size: 0.82rem;
-    padding: 5px 10px;
-    border-radius: 6px;
-    border: 1px solid #49504a;
-    background: #303631;
-  }
-  .home-link:hover { background: #3c433d; }
   header h1 {
     margin: 0;
     font-size: 1.2rem;
@@ -74,13 +57,14 @@
     align-items: center;
     font-family: sans-serif;
   }
-  select, input[type="text"], button {
+  select, input[type="text"], button, a.nav-link {
     padding: 6px 10px;
     border-radius: 6px;
     border: 1px solid #49504a;
     background: #303631;
     color: #f6f3ec;
     font-size: 0.85rem;
+    text-decoration: none;
   }
   input[type="text"]::placeholder { color: #a7b0a8; }
   button {
@@ -89,7 +73,7 @@
     border-color: var(--accent);
     font-weight: 600;
   }
-  button:hover { filter: brightness(1.1); }
+  button:hover, a.nav-link:hover { filter: brightness(1.1); }
   .workspace {
     display: flex;
     flex: 1;
@@ -254,14 +238,12 @@
 </head>
 <body>
 <header>
-  <div class="header-left">
-    <a class="home-link" href="index.html">&larr; All Maps</a>
-    <div>
-      <h1 id="pageTitle"></h1>
-      <div class="subtitle" id="pageSubtitle"></div>
-    </div>
+  <div>
+    <h1 id="pageTitle"></h1>
+    <div class="subtitle" id="pageSubtitle"></div>
   </div>
   <div class="controls">
+    <a class="nav-link" href="index.html">All Maps</a>
     <input type="text" id="searchBox" />
     <select id="categoryFilter"></select>
     <select id="basemapSelect"></select>
@@ -289,11 +271,11 @@ const DEFAULT_PALETTE = [
 ];
 
 let APP_META = {
-  title: "Local History Maps",
+  title: "Interactive Historic Map",
   subtitle: "",
-  centerLat: "44.042",
-  centerLng: "-123.045",
-  zoom: "12",
+  centerLat: "44.045",
+  centerLng: "-123.022",
+  zoom: "13",
   overviewEyebrow: "Archive Explorer",
   overviewHeading: "Select a Landmark",
   overviewDescription: "Choose a pin on the map or from the list below to inspect its records.",
@@ -316,7 +298,7 @@ let APP_META = {
   loadingText: "Fetching CSV data...",
   errorEyebrow: "Data Load Error",
   errorHeading: "Could not load CSV files.",
-  errorHelp: "Verify that maps/<map>/meta.csv, markers.csv, and facts.csv exist and are served over HTTP/HTTPS.",
+  errorHelp: "Verify that maps/<slug>/meta.csv, markers.csv, and facts.csv exist and are served over HTTP/HTTPS.",
   basemaps: [
     { id: "esri_topo", label: "Esri World Topo" },
     { id: "esri_street", label: "Esri World Street" },
@@ -331,12 +313,26 @@ let FACTS_DATA = [];
 let categories = [];
 let markerLayers = [];
 let activeMarkerName = null;
+let currentMapSlug = "springfield";
 
-function getMapName() {
+function getMapSlug() {
   const params = new URLSearchParams(window.location.search);
   const raw = (params.get("map") || "springfield").trim().toLowerCase();
   const cleaned = raw.replace(/[^a-z0-9_-]/g, "");
   return cleaned || "springfield";
+}
+
+function resolveImageUrl(rawUrl, slug) {
+  const val = String(rawUrl || "").trim();
+  if (!val) return "";
+  if (/^(https?:\/\/|data:|\/)/i.test(val)) return val;
+  if (val.startsWith("images/")) return val;
+  return `images/${slug}/${val}`;
+}
+
+function getPrimaryImage(item, slug = currentMapSlug) {
+  const raw = (item["Image URL"] || item["Drive Image URL"] || "").trim();
+  return resolveImageUrl(raw, slug);
 }
 
 function getColor(cat) {
@@ -363,10 +359,6 @@ function linkify(text) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
   return escaped.replace(/(https?:\/\/[^\s;)]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
-}
-
-function getPrimaryImage(item) {
-  return (item["Drive Image URL"] || item["Image URL"] || "").trim() || "";
 }
 
 function parseCsv(csvText) {
@@ -435,7 +427,7 @@ function parseCsv(csvText) {
 function applyMetaRow(row) {
   const key = (row["Key"] || row["key"] || row["Setting"] || "").trim();
   const val = (row["Value"] || row["value"] || "").trim();
-  if (!key || key === "markers" || key === "facts") return;
+  if (!key) return;
   if (key.startsWith("color:")) {
     const catName = key.slice("color:".length).trim();
     if (catName && val) CATEGORY_COLORS[catName] = val;
@@ -553,11 +545,11 @@ function renderDetail(marker) {
   activeMarkerName = marker["Marker Name"];
   const sidebar = document.getElementById("sidebar");
   const relatedFacts = FACTS_DATA.filter(f => f["Marker Name"] === marker["Marker Name"]);
-  const mainImg = getPrimaryImage(marker);
+  const mainImg = getPrimaryImage(marker, currentMapSlug);
 
   const factsHtml = relatedFacts.length
     ? relatedFacts.map(f => {
-        const factImg = getPrimaryImage(f);
+        const factImg = getPrimaryImage(f, currentMapSlug);
         return `
           <div class="fact-card">
             <div class="fact-year">${escapeHtml(f["Year / Date"] || "")}</div>
@@ -665,8 +657,8 @@ document.getElementById("resetBtn").addEventListener("click", () => {
 });
 
 async function loadMapData() {
-  const mapName = getMapName();
-  const baseDir = `maps/${mapName}`;
+  currentMapSlug = getMapSlug();
+  const baseDir = `maps/${currentMapSlug}`;
   const metaUrl = `${baseDir}/meta.csv`;
   const markersUrl = `${baseDir}/markers.csv`;
   const factsUrl = `${baseDir}/facts.csv`;
@@ -677,16 +669,27 @@ async function loadMapData() {
     <div class="section-label" style="margin-top:0;">${escapeHtml(APP_META.loadingEyebrow)}</div>
     <p class="body-text">${escapeHtml(APP_META.loadingText)}</p>
     <div class="source-links">
-      <div><strong>map:</strong> <code>${escapeHtml(mapName)}</code></div>
+      <div><strong>map:</strong> <code>${escapeHtml(currentMapSlug)}</code></div>
     </div>
   `;
 
   try {
-    const metaRes = await fetch(metaUrl, { cache: "no-store" });
-    if (!metaRes.ok) {
-      throw new Error(`HTTP error loading meta CSV (${metaUrl}: ${metaRes.status})`);
+    const [metaRes, markersRes, factsRes] = await Promise.all([
+      fetch(metaUrl, { cache: "no-store" }),
+      fetch(markersUrl, { cache: "no-store" }),
+      fetch(factsUrl, { cache: "no-store" })
+    ]);
+
+    if (!metaRes.ok || !markersRes.ok || !factsRes.ok) {
+      throw new Error(`HTTP error loading ${baseDir} CSVs (${metaRes.status}, ${markersRes.status}, ${factsRes.status})`);
     }
-    const metaText = await metaRes.text();
+
+    const [metaText, markersText, factsText] = await Promise.all([
+      metaRes.text(),
+      markersRes.text(),
+      factsRes.text()
+    ]);
+
     parseCsv(metaText).forEach(applyMetaRow);
 
     const lat = parseFloat(APP_META.centerLat);
@@ -697,23 +700,9 @@ async function loadMapData() {
     }
 
     if (!APP_META.subtitle) {
-      APP_META.subtitle = `${baseDir}/`;
+      APP_META.subtitle = `${baseDir}/ · images/${currentMapSlug}/`;
     }
     renderChromeText();
-
-    const [markersRes, factsRes] = await Promise.all([
-      fetch(markersUrl, { cache: "no-store" }),
-      fetch(factsUrl, { cache: "no-store" })
-    ]);
-
-    if (!markersRes.ok || !factsRes.ok) {
-      throw new Error(`HTTP error loading CSVs (${markersUrl}: ${markersRes.status}, ${factsUrl}: ${factsRes.status})`);
-    }
-
-    const [markersText, factsText] = await Promise.all([
-      markersRes.text(),
-      factsRes.text()
-    ]);
 
     MARKERS_DATA = parseCsv(markersText);
     FACTS_DATA = parseCsv(factsText);
