@@ -21,7 +21,7 @@ async function exportAll() {
     fs.mkdirSync(outDir, { recursive: true });
 
     for (const tab of TABS) {
-      const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tab.sheetName)}`;
+      const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(tab.sheetName)}`;
       const res = await fetch(url);
       if (!res.ok) {
         throw new Error(`Failed to fetch ${slug} / ${tab.sheetName}: HTTP ${res.status}`);
